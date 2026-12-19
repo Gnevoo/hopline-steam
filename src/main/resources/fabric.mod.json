@@ -1,0 +1,20 @@
+{
+    "schemaVersion": 1,
+    "id": "${mod_id}",
+    "version": "${version}",
+    "name": "Hopline Steam",
+    "description": "Optional Steam transport for Hopline: Steam P2P and Valve's relay network (Spacewar, app 480). Not affiliated with Valve.",
+    "authors": ["Gnevoo"],
+    "license": "MIT",
+    "environment": "client",
+    "entrypoints": {
+        "client": ["dev.hopline.steam.fabric.HoplineSteamFabric"]
+    },
+    "depends": {
+        "fabricloader": ">=0.15.0",
+        "fabric-language-kotlin": "*",
+        "hopline": ">=1.0.0",
+        "minecraft": ">=1.20",
+        "java": ">=17"
+    }
+}

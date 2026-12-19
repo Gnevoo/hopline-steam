@@ -1,0 +1,87 @@
+# Decisions
+
+## 2026-12-19: our own minimal Steam layer, no SDK
+
+**Decision.** Hopline Steam talks to the Steam client library the player already has installed
+(`steamclient64.dll` on Windows, `steamclient.so` on Linux, `steamclient.dylib` on macOS) through
+JNA. It uses no Steamworks SDK, no steamworks4j, and ships no `steam_api64.dll` or other native
+file.
+
+**Why.** The user's choice: no redistribution of Valve binaries and no third-party wrapper. The
+client library exports `CreateInterface` and the `Steam_*` pipe functions that `steam_api` itself
+uses, and it keeps serving old interface versions, so a pinned version keeps a fixed vtable.
+
+**How it works (verified on Windows 11, Steam client of 2026-12, JNA 5.12.1, Java 21):**
+- Library path: `HKCU\Software\Valve\Steam\ActiveProcess\SteamClientDll64` while Steam runs, else
+  `SteamPath` + `steamclient64.dll`. `SetDllDirectoryW(<Steam folder>)` around the load so the
+  library finds `tier0_s64.dll` and `vstdlib_s64.dll`; reset afterwards.
+- App id: `SetEnvironmentVariableW("SteamAppId"/"SteamGameId", "480")` (libc `setenv` elsewhere)
+  before `ConnectToGlobalUser`, as `SteamAPI_Init` does. Java's `System.getenv` is a copy, so the
+  native environment must be written, and it must be written **before the library is loaded**:
+  its C runtime copies the environment at load time, and setting the variables afterwards gives
+  "Don't know our AppID. Order of init bug?" and no listen socket. In that order it works: Steam
+  reported the session as Spacewar, and the relay config was fetched for `appid=480`.
+- `CreateInterface("SteamClient023")` → `CreateSteamPipe` (0) → `ConnectToGlobalUser` (2) →
+  `GetISteamGenericInterface` (12) for `SteamNetworkingSockets012` and `SteamNetworkingUtils004`,
+  `GetISteamUser` (5) `SteamUser023`, `GetISteamFriends` (8) `SteamFriends017`. A bogus version
+  (`SteamNetworkingSockets999`) returns null, so version mismatches fail cleanly.
+- `GetIdentity` (sockets 21) returned type 16 (SteamID) with the signed-in account's id, which
+  checks the sockets vtable up to index 21 against the registry's `ActiveUser`.
+- `InitRelayNetworkAccess` is the SDK's inline `CheckPingDataUpToDate(1e10f)` (utils 7).
+  `GetRelayNetworkStatus` (utils 1) went 2 → 3 → 100 in about 5 s: "OK. Relays: 26 valid".
+- Loopback P2P to our own identity on one PC: `CreateListenSocketP2P` (2), `ConnectP2P` (3), the
+  status callback 1221 read with `Steam_BGetCallback`/`Steam_FreeLastCallback`,
+  `AcceptConnection` (4), state 3 on both ends, `SendMessageToConnection` (11),
+  `ReceiveMessagesOnConnection` (14), the message's own `m_pfnRelease`, `CloseConnection` (5),
+  `CloseListenSocket` (6), `ReleaseUser` (4) and `BReleaseSteamPipe` (1) all worked.
+- Every index, offset and constant lives in `SteamAbi.kt` with the header line it comes from.
+- Methods are called through the vtable with the interface pointer as the first argument (x64
+  only). C++ `bool` returns are masked to the low byte. Struct-returning methods (e.g.
+  `ISteamUser::GetSteamID`, which MSVC returns through a hidden pointer) are avoided.
+- Polling over callbacks: connection states come from `GetConnectionInfo`; only accepting incoming
+  connections needs a callback, read on our own pipe by one pump thread.
+
+**Not verified yet:** Linux and macOS (paths and `setenv` are written but untested), and two PCs
+with two Steam accounts (see `TESTING.md`).
+
+## 2026-12-19: the connection to Steam is held only while needed
+
+Steam shows the player "in Spacewar" from `ConnectToGlobalUser` until the pipe is released. The
+add-on opens the pipe when a world starts being shared or a guest connects through Steam, and
+releases it 1.5 s after the last user (so lingering closes flush and bridge threads finish their
+last call). Loading the library itself does not show anything in Steam.
+
+## 2026-12-19: invite entry and access control
+
+The entry is `{type:"steam", addr:"<steamid64>/<token>"}`, the token being 16 random bytes per
+shared session. A guest's first message on the connection is `HLS1` + token; the host opens the TCP
+connection to the world only when it matches (constant-time comparison). Knowing someone's SteamID
+is therefore not enough to reach their world, matching Hopline's own invites. Virtual port 0x484C,
+so other app-480 mods on the same account do not collide with ours.
+
+## 2026-12-19: data path
+
+Each Minecraft TCP connection is one Steam connection: every socket read (up to 64 KiB) becomes one
+reliable, no-Nagle message, and messages are written back in order. Steam's global send buffer is
+raised to 4 MiB so chunk bursts do not hit `k_EResultLimitExceeded` often; when they do, the sender
+waits 2 ms and retries. The receive side polls every 0.5 ms when idle.
+
+## 2026-12-19: IP sharing follows the player's Steam setting
+
+`P2P_Transport_ICE_Enable` is left at Steam's default (-1: the player's own Steam setting decides
+whether direct connections may share IP addresses; otherwise traffic goes through Valve's relays).
+`-Dhopline.steam.ice=<n>` overrides it for testing.
+
+## 2026-12-19: Valve's terms
+
+Valve's SDR documentation describes the relay network as a service for games distributed on Steam,
+and app 480 is Valve's public test app, not ours. The user knows this and chose to ship the Steam
+transport as an opt-in add-on, separate from Hopline, with the README stating that it is not
+affiliated with Valve and that Steam will show "Spacewar".
+
+## 2026-12-19: one jar per loader, no Minecraft classes
+
+The add-on uses only Hopline's public API (`TransportProviders`), JNA, SLF4J and the loader's
+entrypoint, so it is built once per loader with a wide Minecraft range instead of Hopline's twelve
+Stonecutter combos. JNA 5.12.1 (Minecraft 1.20.1's version) is the compile target; later Minecraft
+versions ship newer JNA.

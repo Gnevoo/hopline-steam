@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+[[mods]]
+modId = "${mod_id}"
+version = "${version}"
+displayName = "Hopline Steam"
+authors = "Gnevoo"
+description = '''Optional Steam transport for Hopline: Steam P2P and Valve's relay network (Spacewar, app 480). Not affiliated with Valve.'''
+[[dependencies.${mod_id}]]
+modId = "hopline"
+type = "required"
+versionRange = "[1.0.0,)"
+ordering = "AFTER"
+side = "CLIENT"
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21,)"
+ordering = "NONE"
+side = "CLIENT"
+[[dependencies.${mod_id}]]
+modId = "kotlinforforge"
+type = "required"
+versionRange = "[5,)"
+ordering = "NONE"
+side = "CLIENT"

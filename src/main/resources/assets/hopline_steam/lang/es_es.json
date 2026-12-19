@@ -1,0 +1,6 @@
+{
+  "hopline_steam.status.not_running": "Steam no está abierto",
+  "hopline_steam.status.not_signed_in": "Steam sin sesión iniciada",
+  "hopline_steam.status.not_installed": "Steam no está instalado",
+  "hopline_steam.status.unsupported": "no compatible con este sistema"
+}
