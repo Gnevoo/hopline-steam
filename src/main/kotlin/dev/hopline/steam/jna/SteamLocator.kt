@@ -1,4 +1,4 @@
-package dev.hopline.steam.native
+package dev.hopline.steam.jna
 
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -108,6 +108,24 @@ internal object SteamLocator {
     fun addLibraryFolder(dir: Path) {
         if (!Platform.isWindows()) return
         runCatching { Native.load("kernel32", Kernel32Env::class.java).SetDllDirectoryW(wide(dir.toString())) }
+    }
+
+    private interface WinMM : Library {
+        fun timeBeginPeriod(period: Int): Int
+        fun timeEndPeriod(period: Int): Int
+    }
+
+    /**
+     * Windows: 1 ms timer resolution on (true) or back to the default (false). By default a park of
+     * 0.5 ms sleeps a whole 15.6 ms tick, and every idle wake-up of a bridge thread costs that much
+     * latency. Calls must be paired.
+     */
+    fun highResolutionTimer(on: Boolean) {
+        if (!Platform.isWindows()) return
+        runCatching {
+            val winmm = Native.load("winmm", WinMM::class.java)
+            if (on) winmm.timeBeginPeriod(1) else winmm.timeEndPeriod(1)
+        }
     }
 
     /** Puts the default DLL search order back once the client library is loaded. */

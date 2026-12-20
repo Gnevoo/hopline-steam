@@ -1,6 +1,13 @@
 {
-  "hopline_steam.status.not_running": "Steam no está abierto",
-  "hopline_steam.status.not_signed_in": "Steam sin sesión iniciada",
-  "hopline_steam.status.not_installed": "Steam no está instalado",
-  "hopline_steam.status.unsupported": "no compatible con este sistema"
+  "hopline.steam.joined.direct": "Conectado por Steam (directo) · %s ms",
+  "hopline.steam.joined.relay": "Conectado por Steam (relé de Valve) · %s ms",
+  "hopline.steam.status.not_running": "Steam no está abierto",
+  "hopline.steam.status.not_signed_in": "Steam sin sesión iniciada",
+  "hopline.steam.status.not_installed": "Steam no está instalado",
+  "hopline.steam.status.unsupported": "no compatible con este sistema",
+  "hopline.steam.hint.title": "La conexión puede ir lenta",
+  "hopline.steam.hint.self": "Hemos probado todas las rutas y solo queda un relay que puede ir con retraso. Para jugar más fluido, abre Steam con tu cuenta y vuelve a entrar: te conectarás al anfitrión a través de Steam (en Steam aparecerás jugando a «Spacewar»).",
+  "hopline.steam.hint.peer_host": "Hemos probado todas las rutas y solo queda un relay que puede ir con retraso. Para jugar más fluido, pídele al anfitrión que abra Steam con su cuenta; luego vuelve a entrar.",
+  "hopline.steam.hint.host": "Algunos jugadores van por un relay lento. Abre Steam con tu cuenta: los que también tengan Steam abierto se conectarán a través de Steam y jugarán más fluido (en Steam aparecerás jugando a «Spacewar»).",
+  "hopline.steam.hint.log_failed": "Steam estaba disponible en los dos lados pero no conectó; se usa el relay"
 }

@@ -1,11 +1,11 @@
-package dev.hopline.steam.native
+package dev.hopline.steam.jna
 
 import com.sun.jna.Function
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
-import dev.hopline.steam.native.SteamAbi as A
+import dev.hopline.steam.jna.SteamAbi as A
 
-/** Reads and writes the few Steam structs this add-on uses, at the offsets pinned in [SteamAbi]. */
+/** Reads and writes the few Steam structs Hopline uses, at the offsets pinned in [SteamAbi]. */
 internal object SteamStructs {
     /** A SteamNetworkingIdentity holding a SteamID64. */
     fun identity(steamId64: Long): Memory = Memory(A.IDENTITY_SIZE.toLong()).apply {
@@ -28,6 +28,18 @@ internal object SteamStructs {
         val release = msg.getPointer(A.MSG_OFF_RELEASE.toLong()) ?: return
         Function.getFunction(release).invokeVoid(arrayOf<Any?>(msg))
     }
+
+    fun realTimeStatus(st: Pointer): RealTimeStatus = RealTimeStatus(
+        pingMs = st.getInt(A.RT_OFF_PING.toLong()),
+        qualityLocal = st.getFloat(A.RT_OFF_QUALITY_LOCAL.toLong()),
+        qualityRemote = st.getFloat(A.RT_OFF_QUALITY_REMOTE.toLong()),
+        outBytesPerSec = st.getFloat(A.RT_OFF_OUT_BYTES_PER_SEC.toLong()),
+        inBytesPerSec = st.getFloat(A.RT_OFF_IN_BYTES_PER_SEC.toLong()),
+        sendRate = st.getInt(A.RT_OFF_SEND_RATE.toLong()),
+        pendingReliable = st.getInt(A.RT_OFF_PENDING_RELIABLE.toLong()),
+        sentUnackedReliable = st.getInt(A.RT_OFF_SENT_UNACKED_RELIABLE.toLong()),
+        queueTimeUsec = st.getLong(A.RT_OFF_QUEUE_TIME_USEC.toLong()),
+    )
 
     fun connectionInfo(info: Pointer): ConnectionInfo = ConnectionInfo(
         state = info.getInt(A.CONN_INFO_OFF_STATE.toLong()),

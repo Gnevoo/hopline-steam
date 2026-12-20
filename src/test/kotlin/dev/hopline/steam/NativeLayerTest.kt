@@ -5,9 +5,9 @@ import com.sun.jna.CallbackReference
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.Pointer
-import dev.hopline.steam.native.NativeInterface
-import dev.hopline.steam.native.SteamAbi
-import dev.hopline.steam.native.SteamStructs
+import dev.hopline.steam.jna.NativeInterface
+import dev.hopline.steam.jna.SteamAbi
+import dev.hopline.steam.jna.SteamStructs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -6,19 +6,20 @@
 
 Hopline Steam es un complemento opcional para [Hopline](https://github.com/Gnevoo/hopline), el mod cliente para Fabric y NeoForge que permite que tus amigos se unan a tu mundo de un jugador con un código de invitación (`hop1:...`) — por LAN, UPnP, el propio P2P de Hopline con hole punching y repetidores públicos.
 
-Hopline Steam añade un transporte **"steam"**: conexiones P2P de Steam con cruce de NAT, además de la red Steam Datagram Relay (SDR) de Valve cuando no es posible un camino directo. Es opcional (opt-in) y no cambia el funcionamiento de Hopline sin él.
+Hopline Steam añade un transporte **"steam"**: conexiones P2P de Steam con cruce de NAT, además de la red Steam Datagram Relay (SDR) de Valve cuando no es posible un camino directo. Es opcional (opt-in) y no cambia el funcionamiento de Hopline sin él. Desde la versión 0.2.0 se conecta a la API de transporte pública v1 de Hopline (`dev.hopline.api.transport`).
 
-Hopline Steam **requiere tener Hopline instalado**. En Fabric también se necesita Fabric Language Kotlin; en NeoForge, Kotlin for Forge (Hopline los necesita de todos modos).
+Hopline Steam **requiere Hopline 1.1.0 o posterior** (API de transporte v1). En Fabric también se necesita Fabric Language Kotlin; en NeoForge, Kotlin for Forge (Hopline los necesita de todos modos).
 
 ## Cómo funciona
 
 - Las conexiones P2P de Steam se encargan de cruzar el NAT, así que tus amigos pueden conectarse sin abrir puertos.
 - Cuando no es posible un camino directo, el tráfico recurre a la red Steam Datagram Relay (SDR) de Valve.
-- Hopline prueba los transportes en orden: primero LAN/UPnP directo, luego su propio P2P, después Steam y solo al final su repetidor público.
+- Hopline prueba primero la LAN/UPnP directa y luego su propio P2P. Steam arranca a la vez que el P2P con un presupuesto de 25 s; un camino P2P directo tiene prioridad. Si el P2P solo llegó al anfitrión a través de un repetidor, Hopline espera a Steam y lo usa cuando se conecta, y si Steam no lo consigue, se queda en el repetidor.
 
 ## Requisitos
 
-- Steam instalado, **en ejecución y con sesión iniciada en AMBOS ordenadores** (anfitrión e invitado), con **dos cuentas de Steam distintas**.
+- **Hopline 1.1.0 o posterior** (API de transporte v1).
+- Steam instalado, **en ejecución y con sesión iniciada** en el anfitrión y en cada invitado que quiera conectarse a través de Steam, cada uno con su propia cuenta de Steam. Un mundo puede tener muchos jugadores: cada ruta de Steam enlaza a un invitado con el anfitrión, así que el anfitrión necesita Steam abierto y cada invitado que quiera usar Steam también. Los jugadores sin Steam siguen usando las demás rutas de Hopline.
 - Java de 64 bits (lo habitual para Minecraft).
 - Hay rutas compatibles para Windows, Linux (Steam nativo; Flatpak puede no funcionar) y macOS. De momento solo se ha probado en Windows.
 
@@ -32,16 +33,25 @@ Hopline Steam **no** incluye ninguna biblioteca de Steam. Carga la biblioteca cl
 
 ## Cómo usarlo
 
-1. Instala **Hopline** y **Hopline Steam** en ambos ordenadores. El jar se llama `hopline-steam-<versión>-fabric.jar` o `hopline-steam-<versión>-neoforge.jar`; hay un solo jar para todas las versiones de Minecraft compatibles con ese cargador (Fabric 1.20.1 y posteriores, NeoForge 1.21.1 y posteriores).
-2. El anfitrión abre el mundo a sus amigos con el botón **"Invite friends"** de Hopline. La pantalla de invitación muestra la línea **"Steam: ready"** (o "Steam not running" si Steam no está disponible).
+1. Instala **Hopline 1.1.0 o posterior** y **Hopline Steam** en el anfitrión y en cada invitado que quiera usar Steam. El jar se llama `hopline-steam-<versión>-fabric.jar` o `hopline-steam-<versión>-neoforge.jar`; hay un solo jar para todas las versiones de Minecraft compatibles con ese cargador (Fabric 1.20.1 y posteriores, NeoForge 1.21.1 y posteriores).
+2. El anfitrión abre el mundo a sus amigos con el botón **"Invite friends"** de Hopline. La pantalla de invitación muestra la línea **"Steam: ready"** (o el motivo, como "Steam not running", si Steam no está disponible).
 3. El código de invitación contiene además una entrada de Steam.
-4. El amigo pega el código en **Multijugador → Conexión directa**, como siempre. Hopline prueba primero la LAN/UPnP directa, luego su propio P2P, después Steam y solo al final su repetidor público.
+4. El amigo pega el código en **Multijugador → Conexión directa**, como siempre. Hopline prueba primero la LAN/UPnP directa y luego su propio P2P. Steam arranca a la vez que el P2P con un presupuesto de 25 s; un camino P2P directo tiene prioridad. Si el P2P solo llegó al anfitrión a través de un repetidor, Hopline espera a Steam y lo usa cuando se conecta.
+
+## Avisos de repetidor lento
+
+Cuando una sesión va por un repetidor lento, Hopline pide consejo al complemento. A un invitado sin Steam se le indica que abra Steam y vuelva a unirse; a un invitado con Steam cuyo anfitrión no lo tiene, que pida al anfitrión que abra Steam; y un anfitrión sin Steam ve en la pantalla de estado de Hopline una sección con los jugadores que están en el repetidor lento. Para no volver a mostrar estos avisos: `/hopline hint off steam`.
 
 ## Privacidad
 
 - La entrada de Steam de la invitación contiene el **SteamID64** del anfitrión y un token aleatorio por sesión; solo quien tenga la invitación puede conectarse.
 - Por defecto, Steam decide, según la configuración de Steam del propio jugador, si una conexión directa puede compartir direcciones IP. En caso contrario, el tráfico pasa por los repetidores de Valve, que ocultan las IP.
 - Avanzado: la opción de JVM `-Dhopline.steam.ice=6` permite conexiones directas por direcciones privadas y públicas (`0` = nunca).
+
+## Opciones
+
+- `-Dhopline.steam=off` desactiva la ruta de Steam (el complemento sigue instalado pero no ofrece ninguna entrada de Steam).
+- `-Dhopline.steam.rate=<KB/s>` fija la velocidad de envío de Steam en KB/s (por defecto 2048 = 2 MiB/s).
 
 ## Opciones de prueba
 
@@ -57,7 +67,7 @@ La documentación de SDR de Valve describe la red de repetidores para juegos dis
 ./gradlew build -Phopline.repo=<ruta a un build/repositorio de Hopline>
 ```
 
-Hopline se publica con `./gradlew publish`. Las salidas son `build/libs/hopline-steam-<versión>-fabric.jar` y `build/libs/hopline-steam-<versión>-neoforge.jar`.
+Hopline Steam se compila contra la API de transporte v1 de Hopline. Para las pruebas, compila Hopline desde su rama `transport-api` (actualmente `1.1.0-api.1`) y publícalo primero en un repositorio local. Hopline se publica con `./gradlew publish`. Las salidas son `build/libs/hopline-steam-<versión>-fabric.jar` y `build/libs/hopline-steam-<versión>-neoforge.jar`.
 
 ## Licencia
 

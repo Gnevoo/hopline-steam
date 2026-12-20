@@ -1,7 +1,7 @@
-package dev.hopline.steam.native
+package dev.hopline.steam.jna
 
 /**
- * Every Steam interface version string, vtable index, struct offset and constant this add-on uses,
+ * Every Steam interface version string, vtable index, struct offset and constant Hopline uses,
  * in one place. Each value cites the Steamworks SDK header line it comes from (SDK 1.6x headers;
  * the networking ones match ValveSoftware/GameNetworkingSockets `include/steam/`). Steam's client
  * library keeps serving old interface versions, so a pinned version keeps its vtable layout.
@@ -46,6 +46,7 @@ internal object SteamAbi {
     const val SOCKETS_CLOSE_LISTEN_SOCKET = 6 // virtual bool CloseListenSocket( HSteamListenSocket hSocket ) = 0;
     const val SOCKETS_SEND_MESSAGE_TO_CONNECTION = 11 // virtual EResult SendMessageToConnection( HSteamNetConnection hConn, const void *pData, uint32 cbData, int nSendFlags, int64 *pOutMessageNumber ) = 0;
     const val SOCKETS_RECEIVE_MESSAGES_ON_CONNECTION = 14 // virtual int ReceiveMessagesOnConnection( HSteamNetConnection hConn, SteamNetworkingMessage_t **ppOutMessages, int nMaxMessages ) = 0;
+    const val SOCKETS_GET_CONNECTION_REAL_TIME_STATUS = 16 // virtual EResult GetConnectionRealTimeStatus( HSteamNetConnection hConn, SteamNetConnectionRealTimeStatus_t *pStatus, int nLanes, SteamNetConnectionRealTimeLaneStatus_t *pLanes ) = 0;
     const val SOCKETS_GET_CONNECTION_INFO = 15 // virtual bool GetConnectionInfo( HSteamNetConnection hConn, SteamNetConnectionInfo_t *pInfo ) = 0;
     const val SOCKETS_GET_IDENTITY = 21 // virtual bool GetIdentity( SteamNetworkingIdentity *pIdentity ) = 0;
 
@@ -70,6 +71,18 @@ internal object SteamAbi {
     const val CONN_INFO_OFF_STATE = 176 // ESteamNetworkingConnectionState m_eState;
     const val CONN_INFO_OFF_END_REASON = 180 // int m_eEndReason;
     const val CONN_INFO_OFF_END_DEBUG = 184 // char m_szEndDebug[ 128 ];
+
+    // ---- steamnetworkingtypes.h: struct SteamNetConnectionRealTimeStatus_t (120 bytes) ----
+    const val RT_STATUS_SIZE = 120
+    const val RT_OFF_PING = 4 // int m_nPing;
+    const val RT_OFF_QUALITY_LOCAL = 8 // float m_flConnectionQualityLocal; (0..1, fraction of packets delivered)
+    const val RT_OFF_QUALITY_REMOTE = 12 // float m_flConnectionQualityRemote;
+    const val RT_OFF_OUT_BYTES_PER_SEC = 20 // float m_flOutBytesPerSec;
+    const val RT_OFF_IN_BYTES_PER_SEC = 28 // float m_flInBytesPerSec;
+    const val RT_OFF_SEND_RATE = 32 // int m_nSendRateBytesPerSecond;
+    const val RT_OFF_PENDING_RELIABLE = 40 // int m_cbPendingReliable;
+    const val RT_OFF_SENT_UNACKED_RELIABLE = 44 // int m_cbSentUnackedReliable;
+    const val RT_OFF_QUEUE_TIME_USEC = 48 // SteamNetworkingMicroseconds m_usecQueueTime; (int64)
 
     // ---- steamnetworkingtypes.h: struct SteamNetworkingMessage_t (64-bit) ----
     const val MSG_OFF_DATA = 0 // void *m_pData;
@@ -96,8 +109,16 @@ internal object SteamAbi {
 
     // ---- config (ESteamNetworkingConfigValue / Scope / DataType) ----
     const val CONFIG_SEND_BUFFER_SIZE = 9 // k_ESteamNetworkingConfig_SendBufferSize = 9
+    /**
+     * k_ESteamNetworkingConfig_SendRateMin = 10 / SendRateMax = 11, default 256 KB/s. The library does
+     * no real bandwidth estimation: steamnetworkingsockets_snp.cpp starts at ~4 packets per RTT
+     * clamped to [min, max] and never raises it, so the effective rate is SendRateMin.
+     */
+    const val CONFIG_SEND_RATE_MIN = 10
+    const val CONFIG_SEND_RATE_MAX = 11
     const val CONFIG_P2P_TRANSPORT_ICE_ENABLE = 104 // k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable = 104
     const val CONFIG_SCOPE_GLOBAL = 1 // k_ESteamNetworkingConfig_Global = 1
+    const val CONFIG_SCOPE_CONNECTION = 4 // k_ESteamNetworkingConfig_Connection = 4 (scopeObj = the HSteamNetConnection)
     const val CONFIG_TYPE_INT32 = 1 // k_ESteamNetworkingConfig_Int32 = 1
 
     // ---- callbacks (steam_api_internal.h CallbackMsg_t; isteamnetworkingsockets.h) ----

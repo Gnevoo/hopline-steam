@@ -1,11 +1,13 @@
 package dev.hopline.steam
 
 import dev.hopline.steam.SteamService.LOG
+import dev.hopline.steam.SteamService.CloseReason
 import dev.hopline.steam.SteamService.SteamLink
-import dev.hopline.steam.native.SteamAbi
-import dev.hopline.steam.native.SteamClient
-import dev.hopline.transport.HostedTransport
-import dev.hopline.transport.ProviderTunnel
+import dev.hopline.steam.jna.SteamAbi
+import dev.hopline.steam.jna.SteamClient
+import dev.hopline.api.transport.HostedRoute
+import dev.hopline.api.transport.RouteTunnel
+import dev.hopline.api.transport.Text
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -14,10 +16,18 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-private const val CONNECT_STATE_TIMEOUT_MS = 15_000L
+/** The host waits longer than a guest's budget (TransportConnector.PROVIDER_CONNECT_TIMEOUT_MS), so the guest decides. */
+private const val CONNECT_STATE_TIMEOUT_MS = 30_000L
 private const val HELLO_TIMEOUT_MS = 10_000L
 private const val LOCAL_CONNECT_TIMEOUT_MS = 3_000
 private val bridgeIds = AtomicInteger()
+
+/**
+ * 127.0.0.1 as an IPv4 address: Hopline tells Minecraft to connect to "127.0.0.1", and NeoForge's
+ * `-Djava.net.preferIPv6Addresses=system` makes `InetAddress.getLoopbackAddress()` return ::1.
+ * TODO: use dev.hopline.util.Loopback.V4 once this branch is rebased onto main.
+ */
+internal val LOOPBACK_V4: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
 
 /**
  * The host side for one shared world: a Steam P2P listen socket. Each guest that sends the right
@@ -27,7 +37,7 @@ internal class SteamHost private constructor(
     private val steam: SteamClient,
     private val listenSocket: Int,
     private val lanPort: Int,
-) : HostedTransport {
+) : HostedRoute {
     private val token = SteamAddress.newToken()
     private val address = SteamAddress(steam.steamId, token).encode()
     private val bridges = CopyOnWriteArrayList<StreamBridge>()
@@ -42,19 +52,27 @@ internal class SteamHost private constructor(
     private fun serve(conn: Int) {
         val link = SteamLink(steam, conn)
         try {
-            val info = SteamService.awaitConnected(steam, conn, CONNECT_STATE_TIMEOUT_MS) { closed.get() }
+            val info = SteamService.awaitConnected(steam, conn, CONNECT_STATE_TIMEOUT_MS, "host") { closed.get() }
             if (info == null) {
-                link.close("not connected")
+                if (closed.get()) link.close(CloseReason.HOST_STOPPED, "host: stopped sharing")
+                else link.close(CloseReason.CONNECT_TIMEOUT, "host: not connected after ${CONNECT_STATE_TIMEOUT_MS / 1000} s")
                 return
             }
             val first = awaitHello(link)
             if (first == null) {
-                LOG.warn("Steam: a connection did not send the invite's token; closed")
-                link.close("bad hello")
+                LOG.warn("Steam host: a connection did not send the invite's token; closed")
+                link.close(CloseReason.BAD_HELLO, "host: wrong or missing invite token")
                 return
             }
             val socket = Socket()
-            socket.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), lanPort), LOCAL_CONNECT_TIMEOUT_MS)
+            try {
+                socket.connect(InetSocketAddress(LOOPBACK_V4, lanPort), LOCAL_CONNECT_TIMEOUT_MS)
+            } catch (e: Exception) {
+                LOG.warn("Steam host: could not open the world's LAN port {}: {}", lanPort, e.toString())
+                runCatching { socket.close() }
+                link.close(CloseReason.LAN_PORT_FAILED, "host: world not reachable on its LAN port")
+                return
+            }
             val bridge = StreamBridge(socket, link, "h${bridgeIds.incrementAndGet()}", first) { bridges.remove(it) }
             bridges.add(bridge)
             if (closed.get()) {
@@ -63,9 +81,10 @@ internal class SteamHost private constructor(
             }
             bridge.start()
             LOG.info("Steam: guest connected ({})", if (info.relayed) "via Steam relay" else "direct")
+            SteamService.logSoon(link, "host")
         } catch (e: Throwable) {
-            LOG.warn("Steam: guest connection failed: {}", e.toString())
-            link.close("host error")
+            LOG.warn("Steam host: guest connection failed: {}", e.toString())
+            link.close(CloseReason.HOST_ERROR, "host: ${e.javaClass.simpleName}")
         }
     }
 
@@ -120,8 +139,8 @@ internal class SteamGuestTunnel private constructor(
     private val steam: SteamClient,
     private val target: SteamAddress,
     first: SteamLink,
-) : ProviderTunnel {
-    private val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+) : RouteTunnel {
+    private val server = ServerSocket(0, 8, LOOPBACK_V4)
     private val bridges = CopyOnWriteArrayList<StreamBridge>()
     private val closed = AtomicBoolean(false)
 
@@ -158,6 +177,18 @@ internal class SteamGuestTunnel private constructor(
         if (closed.get()) bridge.close() else bridge.start()
     }
 
+    /** Whether the game connection goes through Valve's relays, and its ping; null when none is open. */
+    fun route(): Pair<Boolean, Int>? {
+        val link = bridges.firstOrNull { !it.isClosed }?.link as? SteamLink ?: return null
+        return SteamService.route(link)
+    }
+
+    /** "Connected through Steam (direct) · N ms" for Hopline's chat line after joining. */
+    override fun summary(): Text? {
+        val (relayed, ping) = route() ?: return null
+        return Text(if (relayed) "hopline.steam.joined.relay" else "hopline.steam.joined.direct", ping)
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         runCatching { server.close() }
@@ -170,16 +201,27 @@ internal class SteamGuestTunnel private constructor(
     companion object {
         /** Opens a Steam connection to [target] and sends the hello; null on failure. */
         private fun open(steam: SteamClient, target: SteamAddress, timeoutMs: Long, isCancelled: () -> Boolean): SteamLink? {
+            LOG.info("Steam guest: connecting to the host (relay network {}, budget {} ms)", steam.relayNetworkStatus(), timeoutMs)
             val conn = steam.connectP2P(target.steamId, SteamService.VIRTUAL_PORT)
-            if (conn == SteamAbi.INVALID_HANDLE) return null
+            if (conn == SteamAbi.INVALID_HANDLE) {
+                LOG.warn("Steam guest: ConnectP2P returned no handle")
+                return null
+            }
             val link = SteamLink(steam, conn)
-            val info = SteamService.awaitConnected(steam, conn, timeoutMs, isCancelled)
+            val info = SteamService.awaitConnected(steam, conn, timeoutMs, "guest", isCancelled)
+            if (info == null) {
+                if (isCancelled()) link.close(CloseReason.CANCELLED, "guest: join cancelled or another path won")
+                else link.close(CloseReason.CONNECT_TIMEOUT, "guest: not connected after ${timeoutMs / 1000} s")
+                return null
+            }
             val hello = SteamAddress.hello(target.token)
-            if (info == null || link.send(hello, hello.size) != MessageLink.SendResult.OK) {
-                link.close("connect failed")
+            if (link.send(hello, hello.size) != MessageLink.SendResult.OK) {
+                LOG.warn("Steam guest: could not send the invite token")
+                link.close(CloseReason.HOST_ERROR, "guest: hello not sent")
                 return null
             }
             LOG.info("Steam: connected to the host ({})", if (info.relayed) "via Steam relay" else "direct")
+            SteamService.logSoon(link, "guest")
             return link
         }
 

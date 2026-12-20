@@ -10,7 +10,7 @@ description = '''Optional Steam transport for Hopline: Steam P2P and Valve's rel
 [[dependencies.${mod_id}]]
 modId = "hopline"
 type = "required"
-versionRange = "[1.0.0,)"
+versionRange = "[1.1.0-api.1,)"
 ordering = "AFTER"
 side = "CLIENT"
 [[dependencies.${mod_id}]]

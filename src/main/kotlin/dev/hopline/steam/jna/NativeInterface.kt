@@ -1,4 +1,4 @@
-package dev.hopline.steam.native
+package dev.hopline.steam.jna
 
 import com.sun.jna.Function
 import com.sun.jna.Native

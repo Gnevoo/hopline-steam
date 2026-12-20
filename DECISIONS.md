@@ -41,8 +41,8 @@ uses, and it keeps serving old interface versions, so a pinned version keeps a f
 - Polling over callbacks: connection states come from `GetConnectionInfo`; only accepting incoming
   connections needs a callback, read on our own pipe by one pump thread.
 
-**Not verified yet:** Linux and macOS (paths and `setenv` are written but untested), and two PCs
-with two Steam accounts (see `TESTING.md`).
+**Not verified yet:** Linux and macOS (paths and `setenv` are written but untested), and the host
+and guest on separate PCs and accounts (see `TESTING.md`).
 
 ## 2026-12-19: the connection to Steam is held only while needed
 
@@ -81,7 +81,17 @@ affiliated with Valve and that Steam will show "Spacewar".
 
 ## 2026-12-19: one jar per loader, no Minecraft classes
 
-The add-on uses only Hopline's public API (`TransportProviders`), JNA, SLF4J and the loader's
-entrypoint, so it is built once per loader with a wide Minecraft range instead of Hopline's twelve
-Stonecutter combos. JNA 5.12.1 (Minecraft 1.20.1's version) is the compile target; later Minecraft
-versions ship newer JNA.
+The add-on uses only Hopline's public transport API (`dev.hopline.api.transport`: `HoplineTransports`,
+API version 1, checked at runtime), JNA, SLF4J and the loader's entrypoint, so it is built once per
+loader with a wide Minecraft range instead of Hopline's twelve Stonecutter combos. JNA 5.12.1
+(Minecraft 1.20.1's version) is the compile target; later Minecraft versions ship newer JNA.
+
+## Transport API v1 (2026-12-20)
+
+Hopline Steam now registers itself through Hopline's public transport API and uses only
+`dev.hopline.api.*` (`HoplineTransports.register`, `HoplineTransport`, `RouteTunnel`, `HostedRoute`,
+`TransportStatus`, `RouteAdvice`); the old internal provider registry no longer exists. Hopline
+itself ships no Steam code: by the user's decision Steam stays an add-on, so Hopline can ship
+without the app-480 risk. The add-on therefore needs Hopline 1.1.0 or newer (transport API 1), and it
+checks the API version at runtime. The slow-relay advice texts (what an affected guest or host is
+shown) live in this add-on, not in Hopline.

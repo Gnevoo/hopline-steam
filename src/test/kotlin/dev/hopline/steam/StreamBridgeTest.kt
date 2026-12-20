@@ -1,7 +1,7 @@
 package dev.hopline.steam
 
-import dev.hopline.steam.native.SteamAbi
-import dev.hopline.transport.TransportProviders
+import dev.hopline.steam.jna.SteamAbi
+import dev.hopline.api.transport.HoplineTransports
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -102,8 +102,38 @@ class StreamBridgeTest {
     }
 
     @Test
+    fun `round trip through two bridges without Steam`() {
+        if (System.getenv("HOPLINE_STEAM_BENCH") != "1") return
+        dev.hopline.steam.jna.SteamLocator.highResolutionTimer(true)
+        val (linkA, linkB) = pair()
+        linkA.busyOnce = false
+        linkB.busyOnce = false
+        val (game, guestSide) = sockets()
+        val (hostSide, server) = sockets()
+        listOf(game, server).forEach { it.tcpNoDelay = true }
+        StreamBridge(guestSide, linkA, "a").start()
+        StreamBridge(hostSide, linkB, "b").start()
+        kotlin.concurrent.thread(isDaemon = true) {
+            runCatching { val b = ByteArray(8); val i = server.getInputStream(); val o = server.getOutputStream(); while (true) { var g = 0; while (g < 8) g += i.read(b, g, 8 - g); o.write(b); o.flush() } }
+        }
+        val rtts = ArrayList<Double>()
+        val b = ByteArray(8)
+        repeat(120) { n ->
+            val t0 = System.nanoTime()
+            game.getOutputStream().apply { write(b); flush() }
+            var g = 0
+            while (g < 8) g += game.getInputStream().read(b, g, 8 - g)
+            if (n >= 20) rtts += (System.nanoTime() - t0) / 1e6
+            Thread.sleep(20)
+        }
+        rtts.sort()
+        println("BRIDGE rtt without Steam: p50=%.2f ms p95=%.2f ms max=%.2f ms".format(rtts[rtts.size / 2], rtts[rtts.size * 95 / 100], rtts.last()))
+        dev.hopline.steam.jna.SteamLocator.highResolutionTimer(false)
+    }
+
+    @Test
     fun `the steam provider type is accepted by Hopline's registry`() {
-        assertTrue(SteamTransportProvider.TYPE !in TransportProviders.BUILT_IN_TYPES)
+        assertTrue(SteamTransportProvider.TYPE !in HoplineTransports.BUILT_IN_TYPES)
         assertTrue(Regex("[a-z0-9-]{1,32}").matches(SteamTransportProvider.TYPE))
         assertEquals(480, SteamAbi.APP_ID)
     }

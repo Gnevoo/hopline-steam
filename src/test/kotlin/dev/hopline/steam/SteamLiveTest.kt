@@ -16,13 +16,20 @@ import kotlin.test.assertTrue
  * while it runs.
  */
 class SteamLiveTest {
+    private fun tunnelLink(t: SteamGuestTunnel): SteamService.SteamLink? {
+        val f = SteamGuestTunnel::class.java.getDeclaredField("bridges").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val bridges = f.get(t) as List<StreamBridge>
+        return bridges.firstOrNull { !it.isClosed }?.link as? SteamService.SteamLink
+    }
+
     private val live = System.getenv("HOPLINE_STEAM_LIVE") == "1"
 
     @Test
     fun `a TCP stream crosses Steam P2P from the guest tunnel to the host's LAN port`() {
         if (!live) return
         assertNull(SteamService.unavailableReason(), "Steam must be running")
-        ServerSocket(0, 4, InetAddress.getLoopbackAddress()).use { lan ->
+        ServerSocket(0, 4, LOOPBACK_V4).use { lan ->
             // The "Minecraft server": echoes everything back.
             thread(isDaemon = true) {
                 runCatching {
@@ -36,7 +43,7 @@ class SteamLiveTest {
                 val tunnel = assertNotNull(SteamTransportProvider.connect(addr, 20_000) { false })
                 println("Steam connect took ${System.currentTimeMillis() - started} ms")
                 tunnel.use {
-                    Socket(InetAddress.getLoopbackAddress(), tunnel.localPort).use { game ->
+                    Socket(LOOPBACK_V4, tunnel.localPort).use { game ->
                         game.soTimeout = 10_000
                         val payload = ByteArray(200_000) { (it * 7).toByte() }
                         thread(isDaemon = true) { game.getOutputStream().apply { write(payload); flush() } }
@@ -55,6 +62,9 @@ class SteamLiveTest {
                         var g = 0
                         while (g < 3) g += game.getInputStream().read(small, g, 3 - g)
                         println("Small message round trip: ${(System.nanoTime() - t0) / 1_000_000} ms")
+                        val route = assertNotNull((tunnel as SteamGuestTunnel).route(), "route of an open tunnel")
+                        println("Route: relayed=${route.first} ping=${route.second} ms")
+                        println("Status: " + (SteamService.describe(assertNotNull(tunnelLink(tunnel))) ?: "none"))
                         assertEquals(listOf<Byte>(1, 2, 3), small.toList())
                     }
                 }
@@ -63,7 +73,7 @@ class SteamLiveTest {
                 val bad = SteamTransportProvider.connect(wrong, 10_000) { false }
                 if (bad != null) {
                     bad.use {
-                        Socket(InetAddress.getLoopbackAddress(), bad.localPort).use { s ->
+                        Socket(LOOPBACK_V4, bad.localPort).use { s ->
                             s.soTimeout = 5_000
                             s.getOutputStream().write(9)
                             assertEquals(-1, runCatching { s.getInputStream().read() }.getOrDefault(-1))

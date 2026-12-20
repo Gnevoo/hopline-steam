@@ -1,6 +1,13 @@
 {
-  "hopline_steam.status.not_running": "Steam not running",
-  "hopline_steam.status.not_signed_in": "Steam not signed in",
-  "hopline_steam.status.not_installed": "Steam not installed",
-  "hopline_steam.status.unsupported": "not supported on this system"
+  "hopline.steam.joined.direct": "Connected through Steam (direct) · %s ms",
+  "hopline.steam.joined.relay": "Connected through Steam (Valve relay) · %s ms",
+  "hopline.steam.status.not_running": "Steam not running",
+  "hopline.steam.status.not_signed_in": "Steam not signed in",
+  "hopline.steam.status.not_installed": "Steam not installed",
+  "hopline.steam.status.unsupported": "not supported on this system",
+  "hopline.steam.hint.title": "Your connection may be slow",
+  "hopline.steam.hint.self": "We tried every route and only a relay is left, which can lag. For smoother play, open Steam with your account and join again: you will connect to the host through Steam (Steam will show you playing “Spacewar”).",
+  "hopline.steam.hint.peer_host": "We tried every route and only a relay is left, which can lag. For smoother play, ask the host to open Steam with their account, then join again.",
+  "hopline.steam.hint.host": "Some players are on a slow relay. Open Steam with your account: those who also have Steam open will connect through Steam and play more smoothly (Steam will show you playing “Spacewar”).",
+  "hopline.steam.hint.log_failed": "Steam was available on both sides but did not connect; using the relay"
 }

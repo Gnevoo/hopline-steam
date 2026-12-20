@@ -17,6 +17,8 @@ repositories {
         name = "Hopline"
         content { includeGroup("dev.hopline") }
     }
+    // Or Maven Local, after `./gradlew publishToMavenLocal` in a Hopline checkout.
+    mavenLocal { content { includeGroup("dev.hopline") } }
     mavenCentral()
     maven("https://maven.fabricmc.net/") { content { includeGroup("net.fabricmc") } }
     maven("https://maven.neoforged.net/releases/") { content { includeGroupByRegex("net\\.neoforged.*") } }
@@ -68,14 +70,14 @@ tasks.processResources {
 }
 
 // One jar per loader: the same classes, each with its own metadata and entrypoint.
-val fabricJar by tasks.registering(Jar::class) {
+val fabricJar = tasks.register<Jar>("fabricJar") {
     group = "build"
     archiveClassifier = "fabric"
     from(sourceSets.main.get().output)
     from("LICENSE")
     exclude("META-INF/neoforge.mods.toml", "dev/hopline/steam/neoforge/**")
 }
-val neoforgeJar by tasks.registering(Jar::class) {
+val neoforgeJar = tasks.register<Jar>("neoforgeJar") {
     group = "build"
     archiveClassifier = "neoforge"
     from(sourceSets.main.get().output)

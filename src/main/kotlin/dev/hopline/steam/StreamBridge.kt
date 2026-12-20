@@ -27,7 +27,7 @@ internal interface MessageLink {
  */
 internal class StreamBridge(
     private val socket: Socket,
-    private val link: MessageLink,
+    val link: MessageLink,
     private val name: String,
     private val initial: List<ByteArray> = emptyList(),
     private val onClosed: (StreamBridge) -> Unit = {},
@@ -80,15 +80,20 @@ internal class StreamBridge(
             val out = socket.getOutputStream()
             for (m in initial) out.write(m)
             if (initial.isNotEmpty()) out.flush()
-            var idleSpins = 0
+            var lastStateCheckNs = System.nanoTime()
             while (!closed.get()) {
                 val msgs = link.receive() ?: break
                 if (msgs.isEmpty()) {
-                    if (++idleSpins % STATE_CHECK_EVERY == 0 && !link.isOpen()) break
+                    val now = System.nanoTime()
+                    if (now - lastStateCheckNs > STATE_CHECK_EVERY_NS) {
+                        lastStateCheckNs = now
+                        if (!link.isOpen()) break
+                    }
+                    // One timer tick: about 1 ms while Steam is loaded (it raises Windows' timer
+                    // resolution, and SteamService does too), 15.6 ms otherwise.
                     LockSupport.parkNanos(IDLE_WAIT_NS)
                     continue
                 }
-                idleSpins = 0
                 for (m in msgs) out.write(m)
                 out.flush()
             }
@@ -113,6 +118,6 @@ internal class StreamBridge(
         const val IDLE_WAIT_NS = 500_000L
         const val BUSY_WAIT_NS = 2_000_000L
         const val SEND_GIVE_UP_NS = 30_000_000_000L
-        const val STATE_CHECK_EVERY = 200
+        const val STATE_CHECK_EVERY_NS = 100_000_000L
     }
 }

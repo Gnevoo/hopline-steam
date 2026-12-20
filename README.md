@@ -6,19 +6,20 @@
 
 Hopline Steam is an optional add-on for [Hopline](https://github.com/Gnevoo/hopline), the client mod for Fabric and NeoForge that lets friends join your singleplayer world with an invite code (`hop1:...`) — through LAN, UPnP, Hopline's own P2P hole punching and public relays.
 
-Hopline Steam adds a **"steam" transport**: Steam P2P connections with NAT traversal, plus Valve's Steam Datagram Relay (SDR) network when no direct path is possible. It is opt-in and does not change how Hopline works without it.
+Hopline Steam adds a **"steam" transport**: Steam P2P connections with NAT traversal, plus Valve's Steam Datagram Relay (SDR) network when no direct path is possible. It is opt-in and does not change how Hopline works without it. Since version 0.2.0 it plugs into Hopline's public transport API v1 (`dev.hopline.api.transport`).
 
-Hopline Steam **requires Hopline to be installed**. Fabric also needs Fabric Language Kotlin; NeoForge needs Kotlin for Forge (Hopline needs them anyway).
+Hopline Steam **requires Hopline 1.1.0 or newer** (transport API v1) to be installed. Fabric also needs Fabric Language Kotlin; NeoForge needs Kotlin for Forge (Hopline needs them anyway).
 
 ## How it works
 
 - Steam P2P connections handle NAT traversal, so friends can connect without port forwarding.
 - When a direct path is not possible, traffic falls back to Valve's Steam Datagram Relay (SDR).
-- Hopline tries transports in order: direct LAN/UPnP first, then its own P2P, then Steam, and only then its public relay.
+- Hopline tries direct LAN/UPnP first, then its own P2P. Steam starts at the same time as P2P with a 25 s budget; a direct P2P path wins. If P2P only reached the host through a relay, Hopline waits for Steam and uses it when it connects, and stays on the relay if Steam does not.
 
 ## Requirements
 
-- Steam installed, **running and signed in on BOTH PCs** (host and guest), with **two different Steam accounts**.
+- **Hopline 1.1.0 or newer** (transport API v1).
+- Steam installed, **running and signed in** on the host and on each guest who wants to connect through Steam, each with their own Steam account. A world can have many players: each Steam route links one guest to the host, so the host needs Steam open and every guest who wants Steam needs it open too. Players without Steam keep using Hopline's other routes.
 - 64-bit Java (the normal setup for Minecraft).
 - Windows, Linux (native Steam; Flatpak may not work) and macOS paths are supported. Tested only on Windows so far.
 
@@ -32,16 +33,25 @@ Hopline Steam does **not** bundle any Steam library. It loads the Steam client l
 
 ## How to use
 
-1. Install **Hopline** and **Hopline Steam** on both PCs. The jar is named `hopline-steam-<version>-fabric.jar` or `hopline-steam-<version>-neoforge.jar`; there is one jar for all supported Minecraft versions of that loader (Fabric 1.20.1 and newer, NeoForge 1.21.1 and newer).
-2. The host opens the world to friends with Hopline's **"Invite friends"** button. The invite screen shows a **"Steam: ready"** line (or "Steam not running" if Steam is not available).
+1. Install **Hopline 1.1.0 or newer** and **Hopline Steam** on the host and on each guest who wants to use Steam. The jar is named `hopline-steam-<version>-fabric.jar` or `hopline-steam-<version>-neoforge.jar`; there is one jar for all supported Minecraft versions of that loader (Fabric 1.20.1 and newer, NeoForge 1.21.1 and newer).
+2. The host opens the world to friends with Hopline's **"Invite friends"** button. The invite screen shows a **"Steam: ready"** line (or the reason, such as "Steam not running", if Steam is not available).
 3. The invite code then also contains a Steam entry.
-4. The friend pastes the code in **Multiplayer → Direct Connection** as usual. Hopline tries direct LAN/UPnP first, then its own P2P, then Steam, and only then its public relay.
+4. The friend pastes the code in **Multiplayer → Direct Connection** as usual. Hopline tries direct LAN/UPnP first, then its own P2P. Steam starts at the same time as P2P with a 25 s budget; a direct P2P path wins. If P2P only reached the host through a relay, Hopline waits for Steam and uses it when it connects.
+
+## Slow relay advice
+
+When a session runs over a slow relay, Hopline asks the add-on for advice. A guest without Steam is told to open Steam and rejoin; a guest with Steam whose host lacks it is told to ask the host to open Steam; and a host without Steam sees a section in Hopline's status screen listing the players on the slow relay. To stop showing these hints, run `/hopline hint off steam`.
 
 ## Privacy
 
 - The invite's Steam entry contains the host's **SteamID64** and a random per-session token; only someone with the invite can connect.
 - By default, Steam decides from the player's own Steam settings whether a direct connection may share IP addresses. Otherwise, traffic goes through Valve's relays, which hide IPs.
 - Advanced: the JVM flag `-Dhopline.steam.ice=6` allows direct connections over private and public addresses (`0` = never).
+
+## Flags
+
+- `-Dhopline.steam=off` turns the Steam route off (the add-on stays installed but offers no Steam entry).
+- `-Dhopline.steam.rate=<KB/s>` sets the Steam send rate in KB/s (default 2048 = 2 MiB/s).
 
 ## Testing flags
 
@@ -57,7 +67,7 @@ Valve's SDR documentation describes the relay network for games distributed on S
 ./gradlew build -Phopline.repo=<path to a Hopline build/repo>
 ```
 
-Hopline itself is published with `./gradlew publish`. The outputs are `build/libs/hopline-steam-<version>-fabric.jar` and `build/libs/hopline-steam-<version>-neoforge.jar`.
+Hopline Steam builds against Hopline's transport API v1. For test builds, build Hopline from its `transport-api` branch (currently `1.1.0-api.1`) and publish it to a local repository first. Hopline itself is published with `./gradlew publish`. The outputs are `build/libs/hopline-steam-<version>-fabric.jar` and `build/libs/hopline-steam-<version>-neoforge.jar`.
 
 ## License
 

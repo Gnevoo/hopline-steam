@@ -1,16 +1,29 @@
-package dev.hopline.steam.native
+package dev.hopline.steam.jna
 
 import com.sun.jna.Function
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
-import dev.hopline.steam.native.SteamAbi as A
+import dev.hopline.steam.jna.SteamAbi as A
 
 /** Why Steam cannot be used; [reasonKey] is a translation key for the invite screen. */
 internal class SteamUnavailableException(val reasonKey: String, message: String) : Exception(message)
 
 /** A connection's state as [SteamClient.connectionInfo] reads it. */
+/** Live numbers of a connection ([SteamClient.realTimeStatus]). */
+internal data class RealTimeStatus(
+    val pingMs: Int,
+    val qualityLocal: Float,
+    val qualityRemote: Float,
+    val outBytesPerSec: Float,
+    val inBytesPerSec: Float,
+    val sendRate: Int,
+    val pendingReliable: Int,
+    val sentUnackedReliable: Int,
+    val queueTimeUsec: Long,
+)
+
 internal data class ConnectionInfo(val state: Int, val listenSocket: Int, val relayed: Boolean, val endReason: Int, val endDebug: String)
 
 /**
@@ -67,6 +80,12 @@ internal class SteamClient private constructor(
         return utils.callBool(A.UTILS_SET_CONFIG_VALUE, key, A.CONFIG_SCOPE_GLOBAL, Pointer.NULL, A.CONFIG_TYPE_INT32, v)
     }
 
+    /** Sets an int32 config value on one connection (e.g. its send rate). */
+    fun setConnectionConfigInt(conn: Int, key: Int, value: Int): Boolean {
+        val v = Memory(4).apply { setInt(0, value) }
+        return utils.callBool(A.UTILS_SET_CONFIG_VALUE, key, A.CONFIG_SCOPE_CONNECTION, Pointer(conn.toLong() and 0xFFFFFFFFL), A.CONFIG_TYPE_INT32, v)
+    }
+
     fun createListenSocketP2P(virtualPort: Int): Int =
         sockets.callInt(A.SOCKETS_CREATE_LISTEN_SOCKET_P2P, virtualPort, 0, Pointer.NULL)
 
@@ -104,6 +123,12 @@ internal class SteamClient private constructor(
             SteamStructs.releaseMessage(msg)
         }
         return out
+    }
+
+    fun realTimeStatus(conn: Int): RealTimeStatus? {
+        val st = Memory(A.RT_STATUS_SIZE.toLong()).apply { clear() }
+        if (sockets.callInt(A.SOCKETS_GET_CONNECTION_REAL_TIME_STATUS, conn, st, 0, Pointer.NULL) != A.RESULT_OK) return null
+        return SteamStructs.realTimeStatus(st)
     }
 
     fun connectionInfo(conn: Int): ConnectionInfo? {
@@ -149,15 +174,15 @@ internal class SteamClient private constructor(
             synchronized(loadLock) {
                 library?.let { return it }
                 if (Native.POINTER_SIZE != 8) {
-                    throw SteamUnavailableException("hopline_steam.status.unsupported", "only 64-bit Java is supported")
+                    throw SteamUnavailableException("hopline.steam.status.unsupported", "only 64-bit Java is supported")
                 }
                 val path = SteamLocator.clientLibrary()
-                    ?: throw SteamUnavailableException("hopline_steam.status.not_installed", "Steam client library not found")
+                    ?: throw SteamUnavailableException("hopline.steam.status.not_installed", "Steam client library not found")
                 path.parent?.let { SteamLocator.addLibraryFolder(it) }
                 val lib = try {
                     NativeLibrary.getInstance(path.toString())
                 } catch (e: Throwable) {
-                    throw SteamUnavailableException("hopline_steam.status.not_installed", "cannot load Steam client library: ${e.message}")
+                    throw SteamUnavailableException("hopline.steam.status.not_installed", "cannot load Steam client library: ${e.message}")
                 } finally {
                     SteamLocator.resetLibraryFolder()
                 }
@@ -169,21 +194,21 @@ internal class SteamClient private constructor(
         /** Connects to the running Steam client as app [SteamAbi.APP_ID]. */
         fun open(): SteamClient {
             if (!SteamLocator.steamRunning()) {
-                throw SteamUnavailableException("hopline_steam.status.not_running", "Steam is not running")
+                throw SteamUnavailableException("hopline.steam.status.not_running", "Steam is not running")
             }
             // Before the first load: the library's C runtime copies the environment when it loads.
             SteamLocator.setAppIdEnvironment(A.APP_ID)
             val lib = library()
             val create = lib.getFunction(A.EXPORT_CREATE_INTERFACE)
             val clientPtr = A.CLIENT_VERSIONS.firstNotNullOfOrNull { create.invokePointer(arrayOf<Any?>(it, Pointer.NULL)) }
-                ?: throw SteamUnavailableException("hopline_steam.status.unsupported", "no known ISteamClient version")
+                ?: throw SteamUnavailableException("hopline.steam.status.unsupported", "no known ISteamClient version")
             val client = NativeInterface(clientPtr)
             val pipe = client.callInt(A.CLIENT_CREATE_STEAM_PIPE)
-            if (pipe == 0) throw SteamUnavailableException("hopline_steam.status.not_running", "CreateSteamPipe failed")
+            if (pipe == 0) throw SteamUnavailableException("hopline.steam.status.not_running", "CreateSteamPipe failed")
             val user = client.callInt(A.CLIENT_CONNECT_TO_GLOBAL_USER, pipe)
             if (user == 0) {
                 client.callBool(A.CLIENT_RELEASE_STEAM_PIPE, pipe)
-                throw SteamUnavailableException("hopline_steam.status.not_signed_in", "ConnectToGlobalUser failed")
+                throw SteamUnavailableException("hopline.steam.status.not_signed_in", "ConnectToGlobalUser failed")
             }
             fun generic(version: String) = client.callPointer(A.CLIENT_GET_GENERIC_INTERFACE, user, pipe, version)?.let(::NativeInterface)
             val sockets = generic(A.SOCKETS_VERSION)
@@ -191,14 +216,14 @@ internal class SteamClient private constructor(
             if (sockets == null || utils == null) {
                 client.callVoid(A.CLIENT_RELEASE_USER, pipe, user)
                 client.callBool(A.CLIENT_RELEASE_STEAM_PIPE, pipe)
-                throw SteamUnavailableException("hopline_steam.status.unsupported", "Steam networking interfaces missing")
+                throw SteamUnavailableException("hopline.steam.status.unsupported", "Steam networking interfaces missing")
             }
             val steamUser = client.callPointer(A.CLIENT_GET_ISTEAMUSER, user, pipe, A.USER_VERSION)?.let(::NativeInterface)
             val friends = client.callPointer(A.CLIENT_GET_ISTEAMFRIENDS, user, pipe, A.FRIENDS_VERSION)?.let(::NativeInterface)
             val steam = SteamClient(lib, client, pipe, user, sockets, utils, steamUser, friends)
             if (steam.steamId == 0L || !steam.loggedOn()) {
                 steam.shutdown()
-                throw SteamUnavailableException("hopline_steam.status.not_signed_in", "Steam is not signed in")
+                throw SteamUnavailableException("hopline.steam.status.not_signed_in", "Steam is not signed in")
             }
             return steam
         }

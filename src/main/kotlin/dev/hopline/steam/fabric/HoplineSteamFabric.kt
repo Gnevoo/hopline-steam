@@ -7,9 +7,9 @@ import net.fabricmc.api.ClientModInitializer
 class HoplineSteamFabric : ClientModInitializer {
     override fun onInitializeClient() {
         try {
-            SteamTransportProvider.register()
+            SteamTransportProvider.registerChecked()
         } catch (e: LinkageError) {
-            LoggerFactory.getLogger("Hopline Steam").error("Hopline Steam needs a Hopline version with transport providers: {}", e.toString())
+            LoggerFactory.getLogger("Hopline Steam").error("Hopline Steam needs Hopline 1.1.0 or newer (transport API 1): {}", e.toString())
         }
     }
 }
