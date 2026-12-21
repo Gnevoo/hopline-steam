@@ -63,8 +63,9 @@ so other app-480 mods on the same account do not collide with ours.
 
 Each Minecraft TCP connection is one Steam connection: every socket read (up to 64 KiB) becomes one
 reliable, no-Nagle message, and messages are written back in order. Steam's global send buffer is
-raised to 4 MiB so chunk bursts do not hit `k_EResultLimitExceeded` often; when they do, the sender
-waits 2 ms and retries. The receive side polls every 0.5 ms when idle.
+raised to 1 MiB (Steam's default is 512 KiB; `-Dhopline.steam.sendBufferKb` overrides it for
+benchmarks) so chunk bursts do not hit `k_EResultLimitExceeded` often; when they do, the sender waits 2 ms
+and retries. The receive side polls every 0.5 ms when idle.
 
 ## 2026-12-19: IP sharing follows the player's Steam setting
 
