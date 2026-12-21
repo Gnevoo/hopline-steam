@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     kotlin("jvm") version "2.4.21"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 val modId = property("mod.id") as String
@@ -86,3 +87,69 @@ val neoforgeJar = tasks.register<Jar>("neoforgeJar") {
 }
 tasks.jar { enabled = false }
 tasks.assemble { dependsOn(fabricJar, neoforgeJar) }
+
+// Publishing to Modrinth and CurseForge: `./gradlew publishMods`, one version per loader. Tokens come
+// from MODRINTH_TOKEN / CURSEFORGE_TOKEN; without them (or without a project id) it is a dry run.
+// The changelog comes from CHANGELOG.
+val modrinthId = (findProperty("publish.modrinth") as String?).orEmpty()
+val curseforgeId = (findProperty("publish.curseforge") as String?).orEmpty()
+
+// Minecraft versions Hopline 1.1.0 ships for, per loader (the add-on itself has no Minecraft code).
+val fabricMcVersions = listOf("1.20", "1.20.1", "1.21", "1.21.1", "1.21.11", "26.1.2", "26.2", "26.3", "26.4.1")
+val neoforgeMcVersions = listOf("1.21", "1.21.1", "1.21.11", "26.1.2", "26.2", "26.3")
+
+publishMods {
+    changelog = providers.environmentVariable("CHANGELOG").orElse("See https://github.com/Gnevoo/hopline-steam/releases")
+    type = STABLE
+    dryRun = providers.environmentVariable("MODRINTH_TOKEN").orNull == null ||
+        providers.environmentVariable("CURSEFORGE_TOKEN").orNull == null ||
+        modrinthId.isBlank() || curseforgeId.isBlank()
+
+    val fabric = publishOptions {
+        file = fabricJar.flatMap { it.archiveFile }
+        displayName = "Hopline Steam $modVersion (Fabric)"
+        version = "$modVersion+fabric"
+        modLoaders.add("fabric")
+    }
+    val neoforge = publishOptions {
+        file = neoforgeJar.flatMap { it.archiveFile }
+        displayName = "Hopline Steam $modVersion (NeoForge)"
+        version = "$modVersion+neoforge"
+        modLoaders.add("neoforge")
+    }
+
+    modrinth("modrinthFabric") {
+        from(fabric.get())
+        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+        projectId = modrinthId
+        minecraftVersions.addAll(fabricMcVersions)
+        requires("hopline", "fabric-language-kotlin")
+    }
+    modrinth("modrinthNeoforge") {
+        from(neoforge.get())
+        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+        projectId = modrinthId
+        minecraftVersions.addAll(neoforgeMcVersions)
+        requires("hopline", "kotlin-for-forge")
+    }
+    curseforge("curseforgeFabric") {
+        from(fabric.get())
+        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+        projectId = curseforgeId
+        minecraftVersions.addAll(fabricMcVersions)
+        javaVersions.addAll(JavaVersion.VERSION_17, JavaVersion.VERSION_21, JavaVersion.VERSION_25)
+        clientRequired = true
+        serverRequired = false
+        requires("hopline", "fabric-language-kotlin")
+    }
+    curseforge("curseforgeNeoforge") {
+        from(neoforge.get())
+        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+        projectId = curseforgeId
+        minecraftVersions.addAll(neoforgeMcVersions)
+        javaVersions.addAll(JavaVersion.VERSION_21, JavaVersion.VERSION_25)
+        clientRequired = true
+        serverRequired = false
+        requires("hopline", "kotlin-for-forge")
+    }
+}
