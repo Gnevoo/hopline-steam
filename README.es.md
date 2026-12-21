@@ -8,11 +8,11 @@
 
 **Hopline Steam no está afiliado con Valve Corporation ni cuenta con su aprobación o patrocinio. Steam y el logotipo de Steam son marcas comerciales de Valve Corporation.**
 
-Hopline Steam es un complemento opcional para [Hopline](https://github.com/Gnevoo/hopline), el mod cliente para Fabric y NeoForge que permite que tus amigos se unan a tu mundo de un jugador con un código de invitación (`hop1:...`) — por LAN, UPnP, el propio P2P de Hopline con hole punching y repetidores públicos.
+Hopline Steam es un complemento opcional para [Hopline](https://github.com/Gnevoo/hopline), el mod cliente para Fabric y NeoForge (y Forge en 1.20.1) que permite que tus amigos se unan a tu mundo de un jugador con un código de invitación (`hop1:...`) — por LAN, UPnP, el propio P2P de Hopline con hole punching y repetidores públicos.
 
 Hopline Steam añade un transporte **"steam"**: conexiones P2P de Steam con cruce de NAT, además de la red Steam Datagram Relay (SDR) de Valve cuando no es posible un camino directo. Es opcional (opt-in) y no cambia el funcionamiento de Hopline sin él. Se conecta a la API de transporte pública v1 de Hopline (`dev.hopline.api.transport`).
 
-Hopline Steam **requiere Hopline 1.1.0 o posterior** (API de transporte v1). En Fabric también se necesita Fabric Language Kotlin; en NeoForge, Kotlin for Forge (Hopline los necesita de todos modos).
+Hopline Steam **requiere Hopline 1.1.0 o posterior** (API de transporte v1). En Fabric también se necesita Fabric Language Kotlin; en NeoForge y Forge, Kotlin for Forge (Hopline los necesita de todos modos). En Forge 1.20.1 hace falta Hopline 1.1.1 o posterior, la primera versión de Hopline para Forge.
 
 ## Cómo funciona
 
@@ -37,7 +37,7 @@ Hopline Steam **no** incluye ninguna biblioteca de Steam. Carga la biblioteca cl
 
 ## Cómo usarlo
 
-1. Instala **Hopline 1.1.0 o posterior** y **Hopline Steam** en el anfitrión y en cada invitado que quiera usar Steam. El jar se llama `hopline-steam-<versión>-fabric.jar` o `hopline-steam-<versión>-neoforge.jar`; hay un solo jar para todas las versiones de Minecraft compatibles con ese cargador (Fabric 1.20.1 y posteriores, NeoForge 1.21.1 y posteriores).
+1. Instala **Hopline 1.1.0 o posterior** y **Hopline Steam** en el anfitrión y en cada invitado que quiera usar Steam. El jar se llama `hopline-steam-<versión>-fabric.jar`, `hopline-steam-<versión>-neoforge.jar` o `hopline-steam-<versión>-forge.jar`; hay un solo jar para todas las versiones de Minecraft compatibles con ese cargador (Fabric 1.20.1 y posteriores, NeoForge 1.21.1 y posteriores, Forge 1.20.1).
 2. El anfitrión abre el mundo a sus amigos con el botón **"Invite friends"** de Hopline. La pantalla de invitación muestra la línea **"Steam: ready"** (o el motivo, como "Steam not running", si Steam no está disponible).
 3. El código de invitación contiene además una entrada de Steam.
 4. El amigo pega el código en **Multijugador → Conexión directa**, como siempre. Hopline prueba primero la LAN/UPnP directa y luego su propio P2P. Steam arranca a la vez que el P2P con un presupuesto de 25 s; un camino P2P directo tiene prioridad. Si el P2P solo llegó al anfitrión a través de un repetidor, Hopline espera a Steam y lo usa cuando se conecta.
@@ -75,7 +75,7 @@ La documentación de SDR de Valve describe la red de repetidores para juegos dis
 ./gradlew build -Phopline.repo=<ruta a un build/repositorio de Hopline>
 ```
 
-Hopline Steam se compila contra la API de transporte v1 de Hopline. Para las pruebas, compila Hopline desde su rama `transport-api` (actualmente `1.1.0-api.1`) y publícalo primero en un repositorio local. Hopline se publica con `./gradlew publish`. Las salidas son `build/libs/hopline-steam-<versión>-fabric.jar` y `build/libs/hopline-steam-<versión>-neoforge.jar`.
+Hopline Steam se compila contra la API de transporte v1 de Hopline. Para las pruebas, compila Hopline desde su rama `transport-api` (actualmente `1.1.0-api.1`) y publícalo primero en un repositorio local. Hopline se publica con `./gradlew publish`. Las salidas son `build/libs/hopline-steam-<versión>-fabric.jar`, `build/libs/hopline-steam-<versión>-neoforge.jar` y `build/libs/hopline-steam-<versión>-forge.jar`.
 
 ## Licencia
 
