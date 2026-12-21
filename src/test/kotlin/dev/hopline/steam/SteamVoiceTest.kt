@@ -52,3 +52,41 @@ class SteamVoiceTest {
         assertEquals(offered, SteamVoice.guestPlan(offered) { true })
     }
 }
+
+class SteamVoiceHostReportTest {
+    @Test
+    fun `host bridge reports open once and close once, as the steam route`() {
+        val events = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val old = SteamVoice.hostSink
+        SteamVoice.hostSink = { mod, route, active -> events.add("$mod/$route/$active") }
+        val loopback = java.net.InetAddress.getByName("127.0.0.1")
+        val link = object : MessageLink {
+            override fun send(data: ByteArray, len: Int) = MessageLink.SendResult.OK
+            override fun receive(): List<ByteArray> = emptyList()
+            override fun isOpen() = true
+            override fun close(reason: String) {}
+        }
+        try {
+            SteamVoice.reportHost("svc", true)
+            val bridge = DatagramBridge(java.net.DatagramSocket(java.net.InetSocketAddress(loopback, 0)), link, "t",
+                java.net.InetSocketAddress(loopback, 9)) { SteamVoice.reportHost("svc", false) }.start()
+            // Both threads and the owner may close at once: the close is reported exactly once.
+            val closers = List(8) { Thread { bridge.close() }.apply { start() } }
+            closers.forEach { it.join() }
+            assertEquals(listOf("svc/steam/true", "svc/steam/false"), events.toList())
+        } finally {
+            SteamVoice.hostSink = old
+        }
+    }
+
+    @Test
+    fun `a failing Hopline call never breaks the bridge`() {
+        val old = SteamVoice.hostSink
+        SteamVoice.hostSink = { _, _, _ -> throw NoSuchMethodError("old Hopline") }
+        try {
+            SteamVoice.reportHost("plasmo", true) // must not throw
+        } finally {
+            SteamVoice.hostSink = old
+        }
+    }
+}

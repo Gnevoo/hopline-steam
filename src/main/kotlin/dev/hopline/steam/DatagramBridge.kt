@@ -21,8 +21,8 @@ internal class DatagramBridge(
     private val peer: InetSocketAddress? = null,
     private val onClosed: (DatagramBridge) -> Unit = {},
 ) : AutoCloseable {
-    @Volatile
-    private var closed = false
+    private val closedFlag = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val closed: Boolean get() = closedFlag.get()
 
     @Volatile
     private var lastSender: InetSocketAddress? = null
@@ -86,8 +86,7 @@ internal class DatagramBridge(
     }
 
     override fun close() {
-        if (closed) return
-        closed = true
+        if (!closedFlag.compareAndSet(false, true)) return
         runCatching { socket.close() }
         link.close("voice closed")
         runCatching { onClosed(this) }

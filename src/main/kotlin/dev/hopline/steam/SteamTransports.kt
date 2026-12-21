@@ -113,8 +113,12 @@ internal class SteamHost private constructor(
         }
         link.useUnreliable()
         val socket = java.net.DatagramSocket(InetSocketAddress(LOOPBACK_V4, 0))
-        val bridge = DatagramBridge(socket, link, "hv-$mod", InetSocketAddress(LOOPBACK_V4, endpoint.port)) { voiceBridges.remove(it) }
+        val bridge = DatagramBridge(socket, link, "hv-$mod", InetSocketAddress(LOOPBACK_V4, endpoint.port)) {
+            voiceBridges.remove(it)
+            SteamVoice.reportHost(mod, false)
+        }
         voiceBridges.add(bridge)
+        SteamVoice.reportHost(mod, true)
         if (closed.get()) {
             bridge.close()
             return

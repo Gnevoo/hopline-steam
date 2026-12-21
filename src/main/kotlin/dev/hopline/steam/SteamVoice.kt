@@ -29,6 +29,17 @@ internal object SteamVoice {
     fun installedLocally(mod: String): Boolean =
         runCatching { HoplineVoice.installedLocally(mod) }.getOrDefault(false)
 
+    /** Where host-side bridge changes go; tests replace it. */
+    @Volatile
+    internal var hostSink: (mod: String, routeType: String, active: Boolean) -> Unit =
+        { mod, route, active -> HoplineVoice.reportHostBridge(mod, route, active) }
+
+    /** A guest's voice bridge for [mod] opened (or closed) on this host: Hopline's Voice row counts it. */
+    fun reportHost(mod: String, active: Boolean) {
+        runCatching { hostSink(mod, SteamTransportProvider.TYPE, active) }
+            .onFailure { SteamService.LOG.debug("Steam: host voice status not reported: {}", it.toString()) }
+    }
+
     fun report(mod: String, port: Int, active: Boolean) {
         runCatching { HoplineVoice.reportGuestBridge(mod, port, active) }
             .onFailure { SteamService.LOG.debug("Steam: voice status not reported: {}", it.toString()) }
