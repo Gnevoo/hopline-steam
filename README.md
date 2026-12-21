@@ -42,6 +42,10 @@ Hopline Steam does **not** bundle any Steam library. It loads the Steam client l
 
 When a session runs over a slow relay, Hopline asks the add-on for advice. A guest without Steam is told to open Steam and rejoin; a guest with Steam whose host lacks it is told to ask the host to open Steam; and a host without Steam sees a section in Hopline's status screen listing the players on the slow relay. To stop showing these hints, run `/hopline hint off steam`.
 
+## Voice chat
+
+Simple Voice Chat and Plasmo Voice also go through Steam when the game does. The host advertises its voice servers in the invite; a guest that has the same voice mod gets its own Steam connection for voice, with unreliable, low-latency delivery, on the same local UDP port the voice mod expects. If that port is taken on the guest's PC, voice skips Steam for that mod and the game connection is unaffected. Hopline's status screen shows the voice bridge.
+
 ## Privacy
 
 - The invite's Steam entry contains the host's **SteamID64** and a random per-session token; only someone with the invite can connect.

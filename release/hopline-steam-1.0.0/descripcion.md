@@ -9,6 +9,7 @@ An optional add-on for [Hopline](https://modrinth.com/mod/hopline). When Hopline
 - Hopline tries its usual routes first: same network (LAN), router port mapping (UPnP), then direct peer-to-peer.
 - Hopline Steam starts at the same time as peer-to-peer. If a direct path opens, it wins. If peer-to-peer only reaches the host through a relay, Hopline waits a few seconds for Steam and uses it when it connects.
 - Every Steam route links **one guest to the host**. The host needs Steam open, and so does every guest who wants to connect through Steam. Players without Steam simply keep using Hopline's other routes.
+- **Voice chat goes through Steam too:** Simple Voice Chat and Plasmo Voice, for every guest who has the same voice mod.
 - When a session ends up on a slow relay, Hopline tells the player who is missing Steam: a guest without Steam is asked to open it and rejoin, a guest whose host lacks Steam is asked to ask the host, and the host's status screen lists the players on the slow relay. "Don't show again" turns the tip off: `/hopline hint off steam`.
 
 ## Requirements

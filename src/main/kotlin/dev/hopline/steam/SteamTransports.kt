@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** The host waits longer than a guest's budget (TransportConnector.PROVIDER_CONNECT_TIMEOUT_MS), so the guest decides. */
 private const val CONNECT_STATE_TIMEOUT_MS = 30_000L
 private const val HELLO_TIMEOUT_MS = 10_000L
+private const val VOICE_CONNECT_TIMEOUT_MS = 20_000L
 private const val LOCAL_CONNECT_TIMEOUT_MS = 3_000
 private val bridgeIds = AtomicInteger()
 
@@ -37,10 +38,12 @@ internal class SteamHost private constructor(
     private val steam: SteamClient,
     private val listenSocket: Int,
     private val lanPort: Int,
+    private val voice: List<SteamAddress.Voice>,
 ) : HostedRoute {
     private val token = SteamAddress.newToken()
-    private val address = SteamAddress(steam.steamId, token).encode()
+    private val address = SteamAddress(steam.steamId, token, voice).encode()
     private val bridges = CopyOnWriteArrayList<StreamBridge>()
+    private val voiceBridges = CopyOnWriteArrayList<DatagramBridge>()
     private val closed = AtomicBoolean(false)
 
     override fun addresses(): List<String> = if (closed.get()) emptyList() else listOf(address)
@@ -58,12 +61,17 @@ internal class SteamHost private constructor(
                 else link.close(CloseReason.CONNECT_TIMEOUT, "host: not connected after ${CONNECT_STATE_TIMEOUT_MS / 1000} s")
                 return
             }
-            val first = awaitHello(link)
-            if (first == null) {
+            val hello = awaitHello(link)
+            if (hello == null) {
                 LOG.warn("Steam host: a connection did not send the invite's token; closed")
                 link.close(CloseReason.BAD_HELLO, "host: wrong or missing invite token")
                 return
             }
+            if (hello.voiceMod != null) {
+                serveVoice(link, hello.voiceMod)
+                return
+            }
+            val first = hello.rest
             val socket = Socket()
             try {
                 socket.connect(InetSocketAddress(LOOPBACK_V4, lanPort), LOCAL_CONNECT_TIMEOUT_MS)
@@ -88,8 +96,35 @@ internal class SteamHost private constructor(
         }
     }
 
-    /** The messages after a valid hello (often none), or null when the first message is not one. */
-    private fun awaitHello(link: SteamLink): List<ByteArray>? {
+    /** A valid first message: a game hello ([voiceMod] null) or a voice hello, and the messages after it. */
+    private class Hello(val voiceMod: String?, val rest: List<ByteArray>)
+
+    /** A guest's voice connection for [mod]: ack it, then carry datagrams to the voice server's UDP port. */
+    private fun serveVoice(link: SteamLink, mod: String) {
+        val endpoint = voice.firstOrNull { it.mod == mod }
+        if (endpoint == null) {
+            LOG.warn("Steam host: voice for {} requested but not hosted; closed", mod)
+            link.close(CloseReason.BAD_HELLO, "host: no $mod voice server")
+            return
+        }
+        if (link.send(SteamAddress.VOICE_ACK, SteamAddress.VOICE_ACK.size) != MessageLink.SendResult.OK) {
+            link.close(CloseReason.HOST_ERROR, "host: voice ack not sent")
+            return
+        }
+        link.useUnreliable()
+        val socket = java.net.DatagramSocket(InetSocketAddress(LOOPBACK_V4, 0))
+        val bridge = DatagramBridge(socket, link, "hv-$mod", InetSocketAddress(LOOPBACK_V4, endpoint.port)) { voiceBridges.remove(it) }
+        voiceBridges.add(bridge)
+        if (closed.get()) {
+            bridge.close()
+            return
+        }
+        bridge.start()
+        LOG.info("Steam: guest voice ({}) carried to UDP port {}", mod, endpoint.port)
+    }
+
+    /** The first message as a [Hello], or null when it is not a valid one. */
+    private fun awaitHello(link: SteamLink): Hello? {
         val deadline = System.currentTimeMillis() + HELLO_TIMEOUT_MS
         while (System.currentTimeMillis() < deadline && !closed.get()) {
             val msgs = link.receive() ?: return null
@@ -97,8 +132,9 @@ internal class SteamHost private constructor(
                 Thread.sleep(5)
                 continue
             }
-            if (!SteamAddress.isHello(msgs[0], token)) return null
-            return msgs.drop(1)
+            if (SteamAddress.isHello(msgs[0], token)) return Hello(null, msgs.drop(1))
+            val mod = SteamAddress.voiceHelloMod(msgs[0], token) ?: return null
+            return Hello(mod, msgs.drop(1))
         }
         return null
     }
@@ -109,6 +145,8 @@ internal class SteamHost private constructor(
         runCatching { steam.closeListenSocket(listenSocket) }
         bridges.forEach { it.close() }
         bridges.clear()
+        voiceBridges.forEach { it.close() }
+        voiceBridges.clear()
         SteamService.release()
         LOG.info("Steam: stopped hosting")
     }
@@ -123,9 +161,10 @@ internal class SteamHost private constructor(
                 LOG.warn("Steam: could not open a P2P listen socket")
                 return null
             }
-            val host = SteamHost(steam, ls, lanPort)
+            val voice = SteamVoice.hostEndpoints(lanPort)
+            val host = SteamHost(steam, ls, lanPort, voice)
             SteamService.addListener(ls, host::onIncoming)
-            LOG.info("Steam: hosting on Steam P2P")
+            LOG.info("Steam: hosting on Steam P2P{}", if (voice.isEmpty()) "" else " (voice: ${voice.joinToString { it.mod }})")
             return host
         }
     }
@@ -142,6 +181,8 @@ internal class SteamGuestTunnel private constructor(
 ) : RouteTunnel {
     private val server = ServerSocket(0, 8, LOOPBACK_V4)
     private val bridges = CopyOnWriteArrayList<StreamBridge>()
+    private val voiceBridges = CopyOnWriteArrayList<DatagramBridge>()
+    private val voiceStarted = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
 
     @Volatile
@@ -175,6 +216,46 @@ internal class SteamGuestTunnel private constructor(
         val bridge = StreamBridge(socket, link, "g${bridgeIds.incrementAndGet()}") { bridges.remove(it) }
         bridges.add(bridge)
         if (closed.get()) bridge.close() else bridge.start()
+        if (!closed.get() && target.voice.isNotEmpty() && voiceStarted.compareAndSet(false, true)) {
+            Thread(::startVoice, "Hopline-Steam-Guest-Voice").apply { isDaemon = true }.start()
+        }
+    }
+
+    /**
+     * Bridges each of the host's voice servers whose mod is installed here: a UDP socket on
+     * 127.0.0.1 with the host's port number (voice clients dial the address they joined), carried
+     * over its own Steam connection. A port already in use skips that mod's voice.
+     */
+    private fun startVoice() {
+        for (v in SteamVoice.guestPlan(target.voice, SteamVoice::installedLocally)) {
+            if (closed.get()) return
+            val socket = try {
+                java.net.DatagramSocket(InetSocketAddress(LOOPBACK_V4, v.port))
+            } catch (e: Exception) {
+                LOG.warn("Steam guest: voice ({}) skipped, local UDP port {} is in use: {}", v.mod, v.port, e.toString())
+                continue
+            }
+            val link = try {
+                openVoice(steam, target, v.mod) { closed.get() }
+            } catch (e: Throwable) {
+                LOG.warn("Steam guest: voice ({}) failed: {}", v.mod, e.toString())
+                null
+            }
+            if (link == null || closed.get()) {
+                link?.close("tunnel closed")
+                runCatching { socket.close() }
+                continue
+            }
+            val bridge = DatagramBridge(socket, link, "gv-${v.mod}") {
+                voiceBridges.remove(it)
+                SteamVoice.report(v.mod, v.port, false)
+            }
+            voiceBridges.add(bridge)
+            bridge.start()
+            SteamVoice.report(v.mod, v.port, true)
+            LOG.info("Steam guest: voice ({}) carried on UDP port {}", v.mod, v.port)
+            if (closed.get()) bridge.close()
+        }
     }
 
     /** Whether the game connection goes through Valve's relays, and its ping; null when none is open. */
@@ -195,10 +276,42 @@ internal class SteamGuestTunnel private constructor(
         synchronized(this) { spare.also { spare = null } }?.close("tunnel closed")
         bridges.forEach { it.close() }
         bridges.clear()
+        voiceBridges.forEach { it.close() }
+        voiceBridges.clear()
         SteamService.release()
     }
 
     companion object {
+        /** Opens a voice connection for [mod]: voice hello, then the host's ack; null on failure. */
+        private fun openVoice(steam: SteamClient, target: SteamAddress, mod: String, isCancelled: () -> Boolean): SteamLink? {
+            val conn = steam.connectP2P(target.steamId, SteamService.VIRTUAL_PORT)
+            if (conn == SteamAbi.INVALID_HANDLE) return null
+            val link = SteamLink(steam, conn)
+            if (SteamService.awaitConnected(steam, conn, VOICE_CONNECT_TIMEOUT_MS, "guest voice", isCancelled) == null) {
+                link.close(CloseReason.CONNECT_TIMEOUT, "guest: voice not connected")
+                return null
+            }
+            val hello = SteamAddress.voiceHello(target.token, mod)
+            if (link.send(hello, hello.size) != MessageLink.SendResult.OK) {
+                link.close(CloseReason.HOST_ERROR, "guest: voice hello not sent")
+                return null
+            }
+            val deadline = System.currentTimeMillis() + HELLO_TIMEOUT_MS
+            while (System.currentTimeMillis() < deadline && !isCancelled()) {
+                val msgs = link.receive() ?: return null
+                if (msgs.isEmpty()) {
+                    Thread.sleep(5)
+                    continue
+                }
+                if (!msgs[0].contentEquals(SteamAddress.VOICE_ACK)) break
+                link.useUnreliable()
+                return link
+            }
+            LOG.warn("Steam guest: the host did not accept voice ({})", mod)
+            link.close(CloseReason.BAD_HELLO, "guest: no voice ack")
+            return null
+        }
+
         /** Opens a Steam connection to [target] and sends the hello; null on failure. */
         private fun open(steam: SteamClient, target: SteamAddress, timeoutMs: Long, isCancelled: () -> Boolean): SteamLink? {
             LOG.info("Steam guest: connecting to the host (relay network {}, budget {} ms)", steam.relayNetworkStatus(), timeoutMs)

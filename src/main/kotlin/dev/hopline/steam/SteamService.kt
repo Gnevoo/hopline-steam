@@ -346,8 +346,14 @@ internal object SteamService {
      * One Steam connection as a [MessageLink]. [unreliable] links (voice datagrams) send each
      * message unreliably and drop what cannot go out at once, instead of queueing it.
      */
-    class SteamLink(private val c: SteamClient, val conn: Int, private val unreliable: Boolean = false) : MessageLink {
-        private val sendFlags = if (unreliable) SteamAbi.SEND_UNRELIABLE_NO_DELAY else SteamAbi.SEND_RELIABLE_NO_NAGLE
+    class SteamLink(private val c: SteamClient, val conn: Int, unreliable: Boolean = false) : MessageLink {
+        @Volatile
+        private var sendFlags = if (unreliable) SteamAbi.SEND_UNRELIABLE_NO_DELAY else SteamAbi.SEND_RELIABLE_NO_NAGLE
+
+        /** From now on send unreliably (a voice connection, after its hello). */
+        fun useUnreliable() {
+            sendFlags = SteamAbi.SEND_UNRELIABLE_NO_DELAY
+        }
 
         private val sendBuf = Memory(64L * 1024)
         private val slots = Memory(64L * Native.POINTER_SIZE)

@@ -95,3 +95,15 @@ itself ships no Steam code: by the user's decision Steam stays an add-on, so Hop
 without the app-480 risk. The add-on therefore needs Hopline 1.1.0 or newer (transport API 1), and it
 checks the API version at runtime. The slow-relay advice texts (what an affected guest or host is
 shown) live in this add-on, not in Hopline.
+
+## Voice over Steam (2026-12-21)
+
+Uses Hopline 1.1.0's `HoplineVoice`. The host appends its voice servers to the Steam address
+(`;svc=<port>;plasmo=<port>`). A guest with that voice mod opens one more Steam connection per mod
+to the same virtual port, sends a voice hello (`HLV1`, token, mod id) and waits for the host's ack
+(`HLVA`) before sending datagrams, so an unreliable datagram can never arrive before the reliable
+hello. After the ack both sides send unreliably with no delay (dropped rather than queued). The guest
+binds 127.0.0.1 on the host's port number, because voice clients dial the address they joined; if
+that port is taken it skips voice for that mod. Not covered by the live test: on one machine the
+guest's port would collide with the host's voice server.
+

@@ -42,6 +42,10 @@ Hopline Steam **no** incluye ninguna biblioteca de Steam. Carga la biblioteca cl
 
 Cuando una sesión va por un repetidor lento, Hopline pide consejo al complemento. A un invitado sin Steam se le indica que abra Steam y vuelva a unirse; a un invitado con Steam cuyo anfitrión no lo tiene, que pida al anfitrión que abra Steam; y un anfitrión sin Steam ve en la pantalla de estado de Hopline una sección con los jugadores que están en el repetidor lento. Para no volver a mostrar estos avisos: `/hopline hint off steam`.
 
+## Chat de voz
+
+Simple Voice Chat y Plasmo Voice también van por Steam cuando la partida va por Steam. El anfitrión anuncia sus servidores de voz en la invitación; un invitado con el mismo mod de voz abre su propia conexión de Steam para la voz, con entrega no fiable y de baja latencia, en el mismo puerto UDP local que espera el mod. Si ese puerto está ocupado en el PC del invitado, la voz de ese mod no usa Steam y la partida sigue igual. La pantalla de estado de Hopline muestra el puente de voz.
+
 ## Privacidad
 
 - La entrada de Steam de la invitación contiene el **SteamID64** del anfitrión y un token aleatorio por sesión; solo quien tenga la invitación puede conectarse.

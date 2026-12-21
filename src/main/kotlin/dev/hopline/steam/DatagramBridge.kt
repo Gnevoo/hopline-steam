@@ -19,6 +19,7 @@ internal class DatagramBridge(
     val link: MessageLink,
     private val name: String,
     private val peer: InetSocketAddress? = null,
+    private val onClosed: (DatagramBridge) -> Unit = {},
 ) : AutoCloseable {
     @Volatile
     private var closed = false
@@ -89,6 +90,7 @@ internal class DatagramBridge(
         closed = true
         runCatching { socket.close() }
         link.close("voice closed")
+        runCatching { onClosed(this) }
     }
 
     val isClosed: Boolean get() = closed
