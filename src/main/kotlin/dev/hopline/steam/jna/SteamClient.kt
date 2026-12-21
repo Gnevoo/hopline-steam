@@ -103,9 +103,9 @@ internal class SteamClient private constructor(
         sockets.callBool(A.SOCKETS_CLOSE_LISTEN_SOCKET, socket)
     }
 
-    /** Sends [len] bytes of [buf] reliably, in order; EResult (1 = OK, 25 = send buffer full). */
-    fun send(conn: Int, buf: Memory, len: Int): Int =
-        sockets.callInt(A.SOCKETS_SEND_MESSAGE_TO_CONNECTION, conn, buf, len, A.SEND_RELIABLE_NO_NAGLE, Pointer.NULL)
+    /** Sends [len] bytes of [buf] with [flags] (default reliable, in order); EResult (1 = OK, 25 = send buffer full). */
+    fun send(conn: Int, buf: Memory, len: Int, flags: Int = A.SEND_RELIABLE_NO_NAGLE): Int =
+        sockets.callInt(A.SOCKETS_SEND_MESSAGE_TO_CONNECTION, conn, buf, len, flags, Pointer.NULL)
 
     /**
      * Up to [slots]`.size() / 8` waiting messages, each copied out and released; null when the

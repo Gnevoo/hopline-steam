@@ -342,7 +342,13 @@ internal object SteamService {
     }
 
     /** [MessageLink] over one Steam connection. Send from one thread and receive from one thread. */
-    class SteamLink(private val c: SteamClient, val conn: Int) : MessageLink {
+    /**
+     * One Steam connection as a [MessageLink]. [unreliable] links (voice datagrams) send each
+     * message unreliably and drop what cannot go out at once, instead of queueing it.
+     */
+    class SteamLink(private val c: SteamClient, val conn: Int, private val unreliable: Boolean = false) : MessageLink {
+        private val sendFlags = if (unreliable) SteamAbi.SEND_UNRELIABLE_NO_DELAY else SteamAbi.SEND_RELIABLE_NO_NAGLE
+
         private val sendBuf = Memory(64L * 1024)
         private val slots = Memory(64L * Native.POINTER_SIZE)
         val rateGuard = SendRateGuard(sendRateBytes())
@@ -357,7 +363,7 @@ internal object SteamService {
         override fun send(data: ByteArray, len: Int): MessageLink.SendResult {
             if (closed) return MessageLink.SendResult.CLOSED
             sendBuf.write(0, data, 0, len)
-            return when (c.send(conn, sendBuf, len)) {
+            return when (c.send(conn, sendBuf, len, sendFlags)) {
                 SteamAbi.RESULT_OK -> MessageLink.SendResult.OK
                 SteamAbi.RESULT_LIMIT_EXCEEDED -> MessageLink.SendResult.BUSY
                 else -> MessageLink.SendResult.CLOSED

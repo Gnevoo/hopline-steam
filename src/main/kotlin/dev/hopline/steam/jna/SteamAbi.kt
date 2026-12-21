@@ -99,6 +99,7 @@ internal object SteamAbi {
 
     // ---- send flags, results, invalid handles ----
     const val SEND_RELIABLE_NO_NAGLE = 9 // k_nSteamNetworkingSend_ReliableNoNagle = Reliable(8)|NoNagle(1)
+    const val SEND_UNRELIABLE_NO_DELAY = 5 // k_nSteamNetworkingSend_UnreliableNoDelay = NoDelay(4)|NoNagle(1): dropped if it can't go out now (voice)
     const val MAX_MESSAGE_SIZE = 512 * 1024 // k_cbMaxSteamNetworkingSocketsMessageSizeSend
     const val RESULT_OK = 1 // k_EResultOK
     const val RESULT_LIMIT_EXCEEDED = 25 // k_EResultLimitExceeded: send buffer full, try later
