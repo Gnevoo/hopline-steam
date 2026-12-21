@@ -6,6 +6,13 @@
     "description": "Optional Steam transport for Hopline: Steam P2P and Valve's relay network (Spacewar, app 480). Not affiliated with Valve.",
     "authors": ["Gnevoo"],
     "license": "MIT",
+    "contact": {
+        "homepage": "https://github.com/Gnevoo/hopline-steam",
+        "sources": "https://github.com/Gnevoo/hopline-steam",
+        "issues": "https://github.com/Gnevoo/hopline-steam/issues",
+        "discord": "https://discord.gg/bYCJXYBxtj"
+    },
+    "icon": "assets/hopline_steam/icon.png",
     "environment": "client",
     "entrypoints": {
         "client": ["dev.hopline.steam.fabric.HoplineSteamFabric"]

@@ -9,3 +9,5 @@ First public release.
 - Chat line after joining: direct or through Valve's relay, with the ping.
 - Slow-relay tips for guests and hosts without Steam, with "Don't show again".
 - One jar per loader for every Minecraft version Hopline supports.
+
+Source: https://github.com/Gnevoo/hopline-steam

@@ -1,12 +1,16 @@
+**[English](README.md)**
+
+<p align="center"><img src="docs/banner@2x.png" width="720" alt="Hopline Steam"></p>
+
 # Hopline Steam
 
-**[English](README.md)**
+<p align="center"><a href="https://discord.gg/bYCJXYBxtj">Discord</a> · <a href="https://ko-fi.com/lxgnzlz05">Ko-fi</a> · <a href="https://github.com/Gnevoo/hopline-steam/wiki">Wiki</a> · <a href="https://github.com/Gnevoo/hopline-steam/issues">Incidencias</a> · <a href="https://github.com/Gnevoo/hopline">Hopline</a></p>
 
 **Hopline Steam no está afiliado con Valve Corporation ni cuenta con su aprobación o patrocinio. Steam y el logotipo de Steam son marcas comerciales de Valve Corporation.**
 
 Hopline Steam es un complemento opcional para [Hopline](https://github.com/Gnevoo/hopline), el mod cliente para Fabric y NeoForge que permite que tus amigos se unan a tu mundo de un jugador con un código de invitación (`hop1:...`) — por LAN, UPnP, el propio P2P de Hopline con hole punching y repetidores públicos.
 
-Hopline Steam añade un transporte **"steam"**: conexiones P2P de Steam con cruce de NAT, además de la red Steam Datagram Relay (SDR) de Valve cuando no es posible un camino directo. Es opcional (opt-in) y no cambia el funcionamiento de Hopline sin él. Desde la versión 0.2.0 se conecta a la API de transporte pública v1 de Hopline (`dev.hopline.api.transport`).
+Hopline Steam añade un transporte **"steam"**: conexiones P2P de Steam con cruce de NAT, además de la red Steam Datagram Relay (SDR) de Valve cuando no es posible un camino directo. Es opcional (opt-in) y no cambia el funcionamiento de Hopline sin él. Se conecta a la API de transporte pública v1 de Hopline (`dev.hopline.api.transport`).
 
 Hopline Steam **requiere Hopline 1.1.0 o posterior** (API de transporte v1). En Fabric también se necesita Fabric Language Kotlin; en NeoForge, Kotlin for Forge (Hopline los necesita de todos modos).
 

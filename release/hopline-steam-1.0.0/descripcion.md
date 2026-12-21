@@ -38,5 +38,7 @@ The invite's Steam entry holds the host's SteamID64 and a random token, so only 
 
 ## Support
 
+- Source code: https://github.com/Gnevoo/hopline-steam
+- Issues: https://github.com/Gnevoo/hopline-steam/issues
 - Discord: https://discord.gg/bYCJXYBxtj
 - Ko-fi: https://ko-fi.com/lxgnzlz05

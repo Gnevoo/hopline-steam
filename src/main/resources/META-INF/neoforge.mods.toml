@@ -1,10 +1,13 @@
 modLoader = "javafml"
 loaderVersion = "[1,)"
 license = "MIT"
+issueTrackerURL = "https://github.com/Gnevoo/hopline-steam/issues"
 [[mods]]
 modId = "${mod_id}"
 version = "${version}"
 displayName = "Hopline Steam"
+displayURL = "https://github.com/Gnevoo/hopline-steam"
+logoFile = "assets/hopline_steam/icon.png"
 authors = "Gnevoo"
 description = '''Optional Steam transport for Hopline: Steam P2P and Valve's relay network (Spacewar, app 480). Not affiliated with Valve.'''
 [[dependencies.${mod_id}]]

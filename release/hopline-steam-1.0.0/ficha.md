@@ -10,7 +10,7 @@ Discord: https://discord.gg/bYCJXYBxtj · Ko-fi: https://ko-fi.com/lxgnzlz05
 | Slug / URL | `hopline-steam` |
 | Resumen corto (Modrinth, máx. 256) | Optional add-on for Hopline: connects friends through Steam's P2P and relay network when the usual routes fail, for smoother play. Uses your installed Steam (unofficial app ID 480, Spacewar). |
 | Resumen corto (CurseForge, máx. 150) | Hopline add-on: connect friends through Steam's P2P and relay network when other routes fail. Needs Steam running. |
-| Icono | (pendiente: el de Hopline con una marca de Steam no se puede usar; usar uno propio sin logotipos de Valve) |
+| Icono | `release/hopline-steam-logos/hopline-steam-logo-512.png` (en el mod: `assets/hopline_steam/icon.png`, 128 px) · Banner: `docs/banner@2x.png` |
 | Licencia | MIT |
 | Lado | Cliente: obligatorio (anfitrión y cada invitado que quiera usar Steam) · Servidor: no se usa |
 | Loaders | Fabric, NeoForge |
@@ -38,7 +38,9 @@ Fabric API no hace falta para este complemento (Hopline sí la pide).
 |---|---|
 | Discord | https://discord.gg/bYCJXYBxtj |
 | Ko-fi | https://ko-fi.com/lxgnzlz05 |
-| Código fuente | (pendiente: el repositorio `hopline-steam` aún no está publicado) |
+| Código fuente | https://github.com/Gnevoo/hopline-steam |
+| Incidencias | https://github.com/Gnevoo/hopline-steam/issues |
+| Wiki / docs | https://github.com/Gnevoo/hopline-steam/wiki |
 
 ## Antes de publicar
 
