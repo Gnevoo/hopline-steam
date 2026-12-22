@@ -106,6 +106,8 @@ tasks.assemble { dependsOn(fabricJar, neoforgeJar, forgeJar) }
 // The changelog comes from CHANGELOG.
 val modrinthId = (findProperty("publish.modrinth") as String?).orEmpty()
 val curseforgeId = (findProperty("publish.curseforge") as String?).orEmpty()
+// CurseForge rejects a relation to a project it has not approved yet: -Pcurseforge.hopline=false leaves it out.
+val curseforgeHopline = findProperty("curseforge.hopline") != "false"
 
 // Minecraft versions Hopline 1.1.1 ships for, per loader (the add-on itself has no Minecraft code).
 val fabricMcVersions = listOf("1.20", "1.20.1", "1.21", "1.21.1", "1.21.11", "26.1.2", "26.2", "26.3", "26.4.1")
@@ -160,7 +162,8 @@ publishMods {
         javaVersions.addAll(JavaVersion.VERSION_17, JavaVersion.VERSION_21, JavaVersion.VERSION_25)
         clientRequired = true
         serverRequired = false
-        requires("hopline", "fabric-language-kotlin")
+        requires("fabric-language-kotlin")
+        if (curseforgeHopline) requires("hopline")
     }
     curseforge("curseforgeNeoforge") {
         from(neoforge.get())
@@ -170,7 +173,8 @@ publishMods {
         javaVersions.addAll(JavaVersion.VERSION_21, JavaVersion.VERSION_25)
         clientRequired = true
         serverRequired = false
-        requires("hopline", "kotlin-for-forge")
+        requires("kotlin-for-forge")
+        if (curseforgeHopline) requires("hopline")
     }
     modrinth("modrinthForge") {
         from(forge.get())
@@ -187,6 +191,7 @@ publishMods {
         javaVersions.addAll(JavaVersion.VERSION_17)
         clientRequired = true
         serverRequired = false
-        requires("hopline", "kotlin-for-forge")
+        requires("kotlin-for-forge")
+        if (curseforgeHopline) requires("hopline")
     }
 }
