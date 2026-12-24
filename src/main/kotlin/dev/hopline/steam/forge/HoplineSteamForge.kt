@@ -4,9 +4,9 @@ import dev.hopline.steam.SteamTransportProvider
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.loading.FMLEnvironment
-import org.slf4j.LoggerFactory
+import org.apache.logging.log4j.LogManager
 
-/** Forge 1.20.1 entry point. Forge's @Mod has no dist filter, so a dedicated server skips it here. */
+/** Forge entry point from 1.16.5 to 1.20.1. Forge's @Mod has no dist filter, so a dedicated server skips it here. */
 @Mod("hopline_steam")
 class HoplineSteamForge {
     init {
@@ -14,7 +14,7 @@ class HoplineSteamForge {
             try {
                 SteamTransportProvider.registerChecked()
             } catch (e: LinkageError) {
-                LoggerFactory.getLogger("Hopline Steam").error("Hopline Steam needs Hopline 1.1.1 or newer on Forge (transport API 1): {}", e.toString())
+                LogManager.getLogger("Hopline Steam").error("Hopline Steam needs Hopline 1.1.1 or newer on Forge (transport API 1): {}", e.toString())
             }
         }
     }

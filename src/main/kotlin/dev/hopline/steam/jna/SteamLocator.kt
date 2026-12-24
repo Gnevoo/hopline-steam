@@ -3,8 +3,10 @@ package dev.hopline.steam.jna
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Platform
+import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
+import com.sun.jna.ptr.IntByReference
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -12,7 +14,8 @@ import java.nio.file.Paths
 
 /**
  * Finds the Steam client library the player already has installed and says whether Steam is
- * running. Nothing here loads Steam code.
+ * running. Nothing here loads Steam code. `Native.loadLibrary` instead of `Native.load`: the JNA of
+ * Minecraft 1.12.2 and 1.16.5 (4.4.0) only has the first, and newer ones keep it.
  */
 internal object SteamLocator {
     private const val STEAM_KEY = "Software\\Valve\\Steam"
@@ -53,12 +56,12 @@ internal object SteamLocator {
                 val pid = runCatching {
                     Advapi32Util.registryGetIntValue(WinReg.HKEY_CURRENT_USER, ACTIVE_PROCESS_KEY, "pid")
                 }.getOrDefault(0)
-                pid != 0 && ProcessHandle.of(pid.toLong() and 0xFFFFFFFFL).map { it.isAlive }.orElse(false)
+                pid != 0 && windowsProcessAlive(pid)
             }
             Platform.isLinux() -> {
                 val pidFile = File(System.getProperty("user.home"), ".steam/steam.pid")
                 val pid = pidFile.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
-                pid != null && ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
+                pid != null && File("/proc/$pid").isDirectory
             }
             else -> true
         }
@@ -81,6 +84,27 @@ internal object SteamLocator {
         fun SetDllDirectoryW(path: CharArray?): Boolean
     }
 
+    private interface Kernel32Process : Library {
+        fun OpenProcess(access: Int, inherit: Boolean, pid: Int): Pointer?
+        fun GetExitCodeProcess(process: Pointer, exitCode: IntByReference): Boolean
+        fun CloseHandle(handle: Pointer): Boolean
+    }
+
+    private const val PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    private const val STILL_ACTIVE = 259
+
+    /** What `ProcessHandle` does, which Java 8 lacks. */
+    internal fun windowsProcessAlive(pid: Int): Boolean {
+        val k32 = Native.loadLibrary("kernel32", Kernel32Process::class.java)
+        val process = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) ?: return false
+        try {
+            val exitCode = IntByReference()
+            return k32.GetExitCodeProcess(process, exitCode) && exitCode.value == STILL_ACTIVE
+        } finally {
+            k32.CloseHandle(process)
+        }
+    }
+
     private interface LibcEnv : Library {
         fun setenv(name: String, value: String, overwrite: Int): Int
     }
@@ -94,11 +118,11 @@ internal object SteamLocator {
     fun setAppIdEnvironment(appId: Int) {
         val id = appId.toString()
         if (Platform.isWindows()) {
-            val k32 = Native.load("kernel32", Kernel32Env::class.java)
+            val k32 = Native.loadLibrary("kernel32", Kernel32Env::class.java)
             k32.SetEnvironmentVariableW(wide("SteamAppId"), wide(id))
             k32.SetEnvironmentVariableW(wide("SteamGameId"), wide(id))
         } else {
-            val libc = Native.load("c", LibcEnv::class.java)
+            val libc = Native.loadLibrary("c", LibcEnv::class.java)
             libc.setenv("SteamAppId", id, 1)
             libc.setenv("SteamGameId", id, 1)
         }
@@ -107,7 +131,7 @@ internal object SteamLocator {
     /** Windows: the client library loads its own DLLs (tier0, vstdlib) from Steam's folder. */
     fun addLibraryFolder(dir: Path) {
         if (!Platform.isWindows()) return
-        runCatching { Native.load("kernel32", Kernel32Env::class.java).SetDllDirectoryW(wide(dir.toString())) }
+        runCatching { Native.loadLibrary("kernel32", Kernel32Env::class.java).SetDllDirectoryW(wide(dir.toString())) }
     }
 
     private interface WinMM : Library {
@@ -123,7 +147,7 @@ internal object SteamLocator {
     fun highResolutionTimer(on: Boolean) {
         if (!Platform.isWindows()) return
         runCatching {
-            val winmm = Native.load("winmm", WinMM::class.java)
+            val winmm = Native.loadLibrary("winmm", WinMM::class.java)
             if (on) winmm.timeBeginPeriod(1) else winmm.timeEndPeriod(1)
         }
     }
@@ -131,6 +155,6 @@ internal object SteamLocator {
     /** Puts the default DLL search order back once the client library is loaded. */
     fun resetLibraryFolder() {
         if (!Platform.isWindows()) return
-        runCatching { Native.load("kernel32", Kernel32Env::class.java).SetDllDirectoryW(null) }
+        runCatching { Native.loadLibrary("kernel32", Kernel32Env::class.java).SetDllDirectoryW(null) }
     }
 }

@@ -8,11 +8,11 @@
 
 **Hopline Steam is not affiliated with, endorsed or sponsored by Valve Corporation. Steam and the Steam logo are trademarks of Valve Corporation.**
 
-Hopline Steam is an optional add-on for [Hopline](https://github.com/Gnevoo/hopline), the client mod for Fabric and NeoForge (plus Forge on 1.20.1) that lets friends join your singleplayer world with an invite code (`hop1:...`) — through LAN, UPnP, Hopline's own P2P hole punching and public relays.
+Hopline Steam is an optional add-on for [Hopline](https://github.com/Gnevoo/hopline), the client mod for Fabric, NeoForge and Forge (Minecraft 1.12.2 to 26.4.1) that lets friends join your singleplayer world with an invite code (`hop1:...`) — through LAN, UPnP, Hopline's own P2P hole punching and public relays.
 
 Hopline Steam adds a **"steam" transport**: Steam P2P connections with NAT traversal, plus Valve's Steam Datagram Relay (SDR) network when no direct path is possible. It is opt-in and does not change how Hopline works without it. It plugs into Hopline's public transport API v1 (`dev.hopline.api.transport`).
 
-Hopline Steam **requires Hopline 1.1.0 or newer** (transport API v1) to be installed. Fabric also needs Fabric Language Kotlin; NeoForge and Forge need Kotlin for Forge (Hopline needs them anyway). On Forge 1.20.1 it needs Hopline 1.1.1 or newer, the first Hopline with Forge builds.
+Hopline Steam **requires Hopline 1.1.0 or newer** (transport API v1) to be installed. Fabric also needs Fabric Language Kotlin; NeoForge and Forge 1.20.1 need Kotlin for Forge (Hopline needs them anyway). Older Forge versions need nothing else. On Forge 1.20.1 it needs Hopline 1.1.1 or newer; on Minecraft 1.12.2 to 1.19.2, Hopline 1.2.0 or newer.
 
 ## How it works
 
@@ -37,7 +37,16 @@ Hopline Steam does **not** bundle any Steam library. It loads the Steam client l
 
 ## How to use
 
-1. Install **Hopline 1.1.0 or newer** and **Hopline Steam** on the host and on each guest who wants to use Steam. The jar is named `hopline-steam-<version>-fabric.jar`, `hopline-steam-<version>-neoforge.jar` or `hopline-steam-<version>-forge.jar`; there is one jar for all supported Minecraft versions of that loader (Fabric 1.20.1 and newer, NeoForge 1.21.1 and newer, Forge 1.20.1).
+1. Install **Hopline 1.1.0 or newer** and **Hopline Steam** on the host and on each guest who wants to use Steam. Pick the jar for your loader:
+
+   | Loader | Minecraft | Jar |
+   |---|---|---|
+   | Fabric | 1.16.5, 1.18.2, 1.19.2, 1.20.1 and newer | `hopline-steam-<version>-fabric.jar` |
+   | NeoForge | 1.21.1 and newer | `hopline-steam-<version>-neoforge.jar` |
+   | Forge | 1.20.1 | `hopline-steam-<version>-forge.jar` |
+   | Forge | 1.16.5, 1.18.2 and 1.19.2 | `hopline-steam-<version>-forge-1.16.5-1.19.2.jar` |
+   | Forge | 1.12.2 | `hopline-steam-<version>-forge-1.12.2.jar` |
+
 2. The host opens the world to friends with Hopline's **"Invite friends"** button. The invite screen shows a **"Steam: ready"** line (or the reason, such as "Steam not running", if Steam is not available).
 3. The invite code then also contains a Steam entry.
 4. The friend pastes the code in **Multiplayer → Direct Connection** as usual. Hopline tries direct LAN/UPnP first, then its own P2P. Steam starts at the same time as P2P with a 25 s budget; a direct P2P path wins. If P2P only reached the host through a relay, Hopline waits for Steam and uses it when it connects.
@@ -75,8 +84,8 @@ Valve's SDR documentation describes the relay network for games distributed on S
 ./gradlew build -Phopline.repo=<path to a Hopline build/repo>
 ```
 
-Hopline Steam builds against Hopline's transport API v1. For test builds, build Hopline from its `transport-api` branch (currently `1.1.0-api.1`) and publish it to a local repository first. Hopline itself is published with `./gradlew publish`. The outputs are `build/libs/hopline-steam-<version>-fabric.jar`, `build/libs/hopline-steam-<version>-neoforge.jar` and `build/libs/hopline-steam-<version>-forge.jar`.
+Hopline Steam builds against Hopline's transport API v1. Publish Hopline to a local repository first: in a Hopline checkout, `./gradlew :1.16.5-fabric:publishToMavenLocal` (the version in `gradle.properties`). The jars are left in `build/libs/`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). The jars for Forge 1.12.2 to 1.19.2 also contain part of the Kotlin standard library ([notices](THIRD_PARTY_NOTICES.md)).
