@@ -46,13 +46,16 @@ internal object SteamAdvice {
         else -> Steam.MISSING
     }
 
-    private val TITLE = Text("hopline.steam.hint.title")
+    /** Written out in full, here and below: default arguments go through a Kotlin type that is relocated on old Forge. */
+    private fun text(key: String) = Text(key, emptyList<String>())
+
+    private val TITLE = text("hopline.steam.hint.title")
 
     fun advice(result: Result): RouteAdvice? = when (result) {
         Result.NONE -> null
-        Result.LOG_ONLY -> RouteAdvice(TITLE, Text("hopline.steam.hint.log_failed"), logOnly = true)
-        Result.GUEST_MISSING -> RouteAdvice(TITLE, Text("hopline.steam.hint.self"))
-        Result.HOST_MISSING_FOR_GUEST -> RouteAdvice(TITLE, Text("hopline.steam.hint.peer_host"))
-        Result.HOST_MISSING -> RouteAdvice(TITLE, Text("hopline.steam.hint.host"))
+        Result.LOG_ONLY -> RouteAdvice(TITLE, text("hopline.steam.hint.log_failed"), true)
+        Result.GUEST_MISSING -> RouteAdvice(TITLE, text("hopline.steam.hint.self"), false)
+        Result.HOST_MISSING_FOR_GUEST -> RouteAdvice(TITLE, text("hopline.steam.hint.peer_host"), false)
+        Result.HOST_MISSING -> RouteAdvice(TITLE, text("hopline.steam.hint.host"), false)
     }
 }

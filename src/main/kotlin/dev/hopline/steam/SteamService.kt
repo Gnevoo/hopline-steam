@@ -7,7 +7,8 @@ import dev.hopline.steam.jna.SteamAbi
 import dev.hopline.steam.jna.SteamClient
 import dev.hopline.steam.jna.SteamLocator
 import dev.hopline.steam.jna.SteamUnavailableException
-import org.slf4j.Logger
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -17,7 +18,8 @@ import java.util.concurrent.ConcurrentHashMap
  * the listener registered for their listen socket.
  */
 internal object SteamService {
-    val LOG: Logger = org.slf4j.LoggerFactory.getLogger("Hopline Steam")
+    /** Log4j, not SLF4J: every Minecraft version has it (1.12.2 and 1.16.5 have no SLF4J). */
+    val LOG: Logger = LogManager.getLogger("Hopline Steam")
 
     const val STATUS_UNSUPPORTED = "hopline.steam.status.unsupported"
 

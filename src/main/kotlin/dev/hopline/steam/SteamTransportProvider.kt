@@ -2,20 +2,22 @@ package dev.hopline.steam
 
 import dev.hopline.steam.jna.SteamAbi
 import dev.hopline.steam.jna.SteamUnavailableException
+import dev.hopline.steam.bridge.CancellableTransport
 import dev.hopline.api.transport.HostedRoute
-import dev.hopline.api.transport.HoplineTransport
 import dev.hopline.api.transport.HoplineTransports
 import dev.hopline.api.transport.RouteAdvice
 import dev.hopline.api.transport.RouteTunnel
 import dev.hopline.api.transport.SlowRelayContext
+import dev.hopline.api.transport.Text
 import dev.hopline.api.transport.TransportStatus
+import java.util.function.BooleanSupplier
 
 /**
  * The `steam` transport: Steam P2P (NAT traversal) with Valve's relay network, as Spacewar (app
  * 480), through the Steam client the player has installed. Off quietly when Steam is not
  * installed, not running or not signed in; `-Dhopline.steam=off` turns it off entirely.
  */
-internal object SteamTransportProvider : HoplineTransport {
+internal object SteamTransportProvider : CancellableTransport() {
     /** `-Dhopline.steam=off` turns the Steam route off. */
     const val OFF_PROPERTY = "hopline.steam"
 
@@ -26,7 +28,7 @@ internal object SteamTransportProvider : HoplineTransport {
 
     override fun status(): TransportStatus {
         val reason = SteamService.unavailableReason()
-        return if (reason == null) TransportStatus(TransportStatus.State.READY) else TransportStatus(TransportStatus.State.UNAVAILABLE, reason)
+        return if (reason == null) TransportStatus(TransportStatus.State.READY, null as Text?) else TransportStatus(TransportStatus.State.UNAVAILABLE, reason)
     }
 
     override fun slowRelayAdvice(ctx: SlowRelayContext): RouteAdvice? {
@@ -41,8 +43,8 @@ internal object SteamTransportProvider : HoplineTransport {
         null
     }
 
-    override fun connect(addr: String, timeoutMs: Long, isCancelled: () -> Boolean): RouteTunnel? = try {
-        SteamGuestTunnel.connect(addr, timeoutMs, isCancelled)
+    override fun open(addr: String, timeoutMs: Long, isCancelled: BooleanSupplier): RouteTunnel? = try {
+        SteamGuestTunnel.connect(addr, timeoutMs) { isCancelled.asBoolean }
     } catch (e: SteamUnavailableException) {
         SteamService.LOG.info("Steam: cannot connect ({})", e.message)
         null

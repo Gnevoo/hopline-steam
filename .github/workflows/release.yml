@@ -106,6 +106,7 @@ jobs:
         with:
           distribution: temurin
           java-version: |
+            8
             17
             21
             25
@@ -135,7 +136,7 @@ jobs:
         if: steps.hopline.outputs.cache-hit != 'true'
         working-directory: hopline
         run: |
-          # hopline-fabric-1.21.1 is the Gradle project :1.21.1-fabric
+          # hopline-fabric-1.16.5 is the Gradle project :1.16.5-fabric
           target="${HOPLINE_ARTIFACT#hopline-}"
           ./gradlew ":${target#*-}-${target%%-*}:publishToMavenLocal" --stacktrace
 
@@ -150,7 +151,7 @@ jobs:
           exit 1
 
       - name: Build and test
-        run: bash gradlew assemble test --stacktrace
+        run: bash gradlew build --stacktrace
 
       - name: Dry run of the upload
         if: ${{ !inputs.publish_modrinth && !inputs.publish_curseforge }}
@@ -161,7 +162,7 @@ jobs:
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-        run: bash gradlew publishModrinthFabric publishModrinthNeoforge publishModrinthForge --stacktrace
+        run: bash gradlew publishModrinthFabric publishModrinthNeoforge publishModrinthForge publishModrinthForge16 publishModrinthForge12 --stacktrace
 
       - name: Upload to CurseForge
         if: inputs.publish_curseforge
@@ -170,7 +171,7 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           CURSEFORGE_HOPLINE: ${{ inputs.curseforge_hopline }}
         run: >-
-          bash gradlew publishCurseforgeFabric publishCurseforgeNeoforge publishCurseforgeForge
+          bash gradlew publishCurseforgeFabric publishCurseforgeNeoforge publishCurseforgeForge publishCurseforgeForge16 publishCurseforgeForge12
           "-Pcurseforge.hopline=$CURSEFORGE_HOPLINE" --stacktrace
 
       - name: Collect the jars

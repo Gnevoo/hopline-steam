@@ -108,3 +108,19 @@ binds 127.0.0.1 on the host's port number, because voice clients dial the addres
 that port is taken it skips voice for that mod. Not covered by the live test: on one machine the
 guest's port would collide with the host's voice server.
 
+## Minecraft 1.12.2 to 1.19.2 (2026-12-24)
+
+The add-on still has no Minecraft code, so the same classes serve the old versions that Hopline 1.2.0 supports:
+
+- **Java 8 bytecode everywhere** (1.12.2 and 1.16.5 run on it). `ProcessHandle` was replaced by `OpenProcess` on Windows
+  and `/proc` on Linux.
+- **JNA 4.4.0** is what 1.12.2 and 1.16.5 ship: `Native.loadLibrary` instead of `Native.load`. `testOld` runs every test
+  on Java 8 with that JNA.
+- **Log4j instead of SLF4J**, which 1.12.2 and 1.16.5 do not have.
+- **Two more Forge jars.** Forge before 1.20.1 has no recent Kotlin; Hopline carries a relocated copy there and this
+  add-on carries its own under `dev.hopline.steam.shadow` (two mods cannot share a package on Forge 1.18+). The only
+  Kotlin type in the calls between them is the `() -> Boolean` of `HoplineTransport.connect`, so that method lives in one
+  Java class, `CancellableTransport`, relocated to Hopline's names; the build fails if another call crosses.
+  Forge 1.12.2 is apart because of its entry point, metadata and `.lang` files.
+- It compiles against `hopline-fabric-1.16.5`, the Java 8 build. The API has not changed since 1.1.0, so newer Minecraft
+  versions keep their old minimum Hopline version.

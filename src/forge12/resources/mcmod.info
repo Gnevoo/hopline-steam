@@ -1,0 +1,12 @@
+[
+  {
+    "modid": "${mod_id}",
+    "name": "Hopline Steam",
+    "version": "${version}",
+    "mcversion": "1.12.2",
+    "description": "Optional Steam transport for Hopline: Steam P2P and Valve's relay network (Spacewar, app 480). Not affiliated with Valve.",
+    "authorList": ["Gnevoo"],
+    "url": "https://github.com/Gnevoo/hopline-steam",
+    "logoFile": "assets/hopline_steam/icon.png"
+  }
+]
